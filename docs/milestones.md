@@ -16,7 +16,7 @@ No Postgres yet. No manifests. Just the blob upload/download flow, which is the 
 - [x] `src/config.rs` — read `STORAGE_PATH` and `PORT` from environment
 - [x] `src/main.rs` — axum router, bind to port, structured JSON logging
 - [x] `GET /v2/` — return `{}` with `200 OK` (Docker checks this first)
-- [ ] `POST /v2/<name>/blobs/uploads/` — generate UUID, create temp file, return `Location` header
+- [x] `POST /v2/<name>/blobs/uploads/` — generate UUID, create temp file, return `Location` header
 - [ ] `PATCH /v2/<name>/blobs/uploads/<uuid>` — append body chunks to temp file
 - [ ] `PUT /v2/<name>/blobs/uploads/<uuid>` — verify SHA-256 digest against `digest` query param, move file to `/data/blobs/sha256/<digest>`
 - [ ] `HEAD /v2/<name>/blobs/<digest>` — check if file exists, return `Content-Length`

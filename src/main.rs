@@ -1,13 +1,21 @@
+use std::sync::Arc;
+
 use axum::Router;
 
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 use tracing::Level;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-use crate::config::Config;
+use crate::{
+    config::Config,
+    errors::Result,
+    storage::{blob_repository::BlobRepository, fs_blob_repository::FsBlobRepository},
+};
 
 pub mod api;
 pub mod config;
+pub mod errors;
+pub mod storage;
 
 fn init_tracing() {
     tracing_subscriber::registry()
@@ -20,17 +28,22 @@ fn init_tracing() {
 }
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<()> {
     init_tracing();
 
     dotenvy::dotenv().ok();
     let config = Config::from_env().expect("Failed to load config");
 
-    let app = Router::new().nest("/v2", api::v2::router()).layer(
-        TraceLayer::new_for_http()
-            .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
-            .on_response(DefaultOnResponse::new().level(Level::INFO)),
-    );
+    let blob_repository = FsBlobRepository::new(config.storage_path).await?;
+    let blob_repository: Arc<dyn BlobRepository> = Arc::new(blob_repository);
+
+    let app = Router::new()
+        .nest("/v2", api::v2::router(blob_repository))
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
+                .on_response(DefaultOnResponse::new().level(Level::INFO)),
+        );
 
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{}", config.port))
         .await
@@ -44,4 +57,6 @@ async fn main() {
     axum::serve(listener, app)
         .await
         .expect("Failed to serve the application");
+
+    Ok(())
 }
