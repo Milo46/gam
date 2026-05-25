@@ -1,15 +1,19 @@
 use std::sync::Arc;
 
 use axum::{
-    body::Bytes,
+    body::{Body, Bytes},
     extract::{Path, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::IntoResponse,
 };
 use serde::Deserialize;
+use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
 use crate::{errors::Result, storage::blob_repository::BlobRepository};
+
+const DOCKER_CONTENT_DIGEST: &str = "Docker-Content-Digest";
+const DOCKER_UPLOAD_UUID: &str = "Docker-Upload-UUID";
 
 #[derive(Debug, Deserialize)]
 pub struct CompleteUploadParams {
@@ -24,11 +28,11 @@ pub async fn start_upload(
     let location = format!("/v2/{}/blobs/uploads/{}", name, session.uuid);
 
     let mut headers = HeaderMap::new();
-    headers.insert("Location", HeaderValue::from_str(&location)?);
-    headers.insert("Range", HeaderValue::from_static("0-0"));
+    headers.insert(header::LOCATION, HeaderValue::from_str(&location)?);
+    headers.insert(header::RANGE, HeaderValue::from_static("0-0"));
     headers.insert(
-        "Docker-Upload-UUID",
-        HeaderValue::from_str(&session.uuid.to_string())?,
+        DOCKER_UPLOAD_UUID,
+        HeaderValue::from_str(session.uuid.to_string().as_str())?,
     );
 
     Ok((StatusCode::ACCEPTED, headers))
@@ -39,15 +43,20 @@ pub async fn patch_upload(
     Path((name, uuid)): Path<(String, Uuid)>,
     body: Bytes,
 ) -> Result<impl IntoResponse> {
-    let _session = repo.get_session(uuid, &name).await?;
+    let session = repo.get_session(uuid, &name).await?;
 
-    let new_offset = repo.append_chunk(uuid, body).await?;
-    let range = format!("0-{}", new_offset - 1);
+    let new_offset = if body.is_empty() {
+        session.offset
+    } else {
+        repo.append_chunk(uuid, body).await?
+    };
+
+    let range = format!("0-{}", new_offset.saturating_sub(1));
 
     let mut headers = HeaderMap::new();
-    headers.insert("Range", HeaderValue::from_str(&range)?);
+    headers.insert(header::RANGE, HeaderValue::from_str(&range)?);
     headers.insert(
-        "Docker-Upload-UUID",
+        DOCKER_UPLOAD_UUID,
         HeaderValue::from_str(&uuid.to_string())?,
     );
 
@@ -70,21 +79,42 @@ pub async fn complete_upload(
     let location = format!("/v2/{}/blobs/{}", name, digest);
 
     let mut headers = HeaderMap::new();
-    headers.insert("Location", HeaderValue::from_str(&location)?);
-    headers.insert("Docker-Content-Digest", HeaderValue::from_str(&digest)?);
+    headers.insert(header::LOCATION, HeaderValue::from_str(&location)?);
+    headers.insert(DOCKER_CONTENT_DIGEST, HeaderValue::from_str(&digest)?);
 
     Ok((StatusCode::CREATED, headers))
 }
 
 pub async fn check_blob(
     State(repo): State<Arc<dyn BlobRepository>>,
-    Path((name, digest)): Path<(String, String)>,
+    Path((_name, digest)): Path<(String, String)>,
 ) -> Result<impl IntoResponse> {
     let blob_size = repo.get_blob_size(&digest).await?;
 
     let mut headers = HeaderMap::new();
-    headers.insert("Docker-Content-Digest", HeaderValue::from_str(&digest)?);
-    headers.insert("Content-Length", HeaderValue::from(blob_size));
+    headers.insert(DOCKER_CONTENT_DIGEST, HeaderValue::from_str(&digest)?);
+    headers.insert(header::CONTENT_LENGTH, HeaderValue::from(blob_size));
 
     Ok((StatusCode::OK, headers))
+}
+
+pub async fn stream_file(
+    State(repo): State<Arc<dyn BlobRepository>>,
+    Path((_name, digest)): Path<(String, String)>,
+) -> Result<impl IntoResponse> {
+    let download = repo.open_blob(&digest).await?;
+    let stream = ReaderStream::new(download.reader);
+    let body = Body::from_stream(stream);
+
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/octet-stream"),
+    );
+    headers.insert(DOCKER_CONTENT_DIGEST, HeaderValue::from_str(&digest)?);
+    if let Some(len) = download.size {
+        headers.insert(header::CONTENT_LENGTH, HeaderValue::from(len));
+    }
+
+    Ok((StatusCode::OK, headers, body))
 }

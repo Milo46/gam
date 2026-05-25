@@ -1,15 +1,17 @@
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
+use std::{collections::HashMap, io::ErrorKind, path::PathBuf, sync::Arc};
 
 use async_trait::async_trait;
 use axum::body::Bytes;
 use sha2::{Digest, Sha256};
-use tokio::{io::AsyncWriteExt, sync::Mutex};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    sync::Mutex,
+};
 use uuid::Uuid;
 
 use crate::{
-    errors::Error,
-    errors::Result,
-    storage::blob_repository::{BlobRepository, UploadSession},
+    errors::{Error, Result},
+    storage::blob_repository::{BlobDownload, BlobRepository, UploadSession},
 };
 
 pub struct FsBlobRepository {
@@ -62,8 +64,7 @@ impl BlobRepository for FsBlobRepository {
             .cloned()
             .ok_or(Error::SessionNotFound(uuid))?;
 
-        if session.repository != repository
-         {
+        if session.repository != repository {
             return Err(Error::SessionNotFound(uuid));
         }
 
@@ -82,11 +83,21 @@ impl BlobRepository for FsBlobRepository {
 
     async fn complete_upload(&self, uuid: Uuid, expected_digest: &str) -> Result<String> {
         let upload_path = self.upload_path(uuid);
-        let contents = tokio::fs::read(&upload_path).await?;
+        let mut file = tokio::fs::File::open(&upload_path).await?;
+        let mut hasher = Sha256::new();
+        let mut buf = [0u8; 8192];
+        loop {
+            let n = file.read(&mut buf).await?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
 
         let actual = format!(
             "sha256:{}",
-            Sha256::digest(&contents)
+            hasher
+                .finalize()
                 .iter()
                 .map(|byte| format!("{:02x}", byte))
                 .collect::<String>()
@@ -117,14 +128,25 @@ impl BlobRepository for FsBlobRepository {
     }
 
     async fn get_blob_size(&self, digest: &str) -> Result<u64> {
-        Ok(tokio::fs::metadata(self.blob_path(digest)).await?.len())
+        match tokio::fs::metadata(self.blob_path(digest)).await {
+            Ok(metadata) => Ok(metadata.len()),
+            Err(err) if err.kind() == ErrorKind::NotFound => {
+                Err(Error::BlobNotFound(digest.to_string()))
+            }
+            Err(err) => Err(err.into()),
+        }
     }
 
-    async fn stream_blob(
-        &self,
-        digest: &str,
-    ) -> Result<Box<dyn tokio::io::AsyncRead + Send + Unpin>> {
-        let f = tokio::fs::File::open(self.blob_path(digest)).await?;
-        Ok(Box::new(f))
+    async fn open_blob(&self, digest: &str) -> Result<BlobDownload> {
+        match tokio::fs::File::open(self.blob_path(digest)).await {
+            Ok(file) => Ok(BlobDownload {
+                size: Some(file.metadata().await?.len()),
+                reader: Box::new(file),
+            }),
+            Err(err) if err.kind() == ErrorKind::NotFound => {
+                Err(Error::BlobNotFound(digest.to_string()))
+            }
+            Err(err) => Err(err.into()),
+        }
     }
 }

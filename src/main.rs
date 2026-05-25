@@ -38,21 +38,21 @@ async fn main() -> Result<()> {
     let blob_repository: Arc<dyn BlobRepository> = Arc::new(blob_repository);
 
     let app = Router::new()
-        .nest("/v2", api::v2::router(blob_repository))
+        .nest("/v2/", api::v2::router(blob_repository))
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         );
 
-    let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{}", config.port))
+    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", config.port))
         .await
         .expect(&format!(
             "Failed to create the server on the 127.0.0.1:{}",
             config.port
         ));
 
-    println!("Listening on 127.0.0.1:{}", config.port);
+    println!("Listening on 0.0.0.0:{}", config.port);
 
     axum::serve(listener, app)
         .await

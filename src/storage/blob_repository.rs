@@ -12,6 +12,11 @@ pub struct UploadSession {
     pub offset: u64,
 }
 
+pub struct BlobDownload {
+    pub reader: Box<dyn AsyncRead + Send + Unpin>,
+    pub size: Option<u64>,
+}
+
 #[async_trait]
 pub trait BlobRepository: Send + Sync {
     async fn create_session(&self, repository: &str) -> Result<UploadSession>;
@@ -22,5 +27,5 @@ pub trait BlobRepository: Send + Sync {
 
     async fn blob_exists(&self, digest: &str) -> Result<bool>;
     async fn get_blob_size(&self, digest: &str) -> Result<u64>;
-    async fn stream_blob(&self, digest: &str) -> Result<Box<dyn AsyncRead + Send + Unpin>>;
+    async fn open_blob(&self, digest: &str) -> Result<BlobDownload>;
 }

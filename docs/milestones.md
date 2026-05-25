@@ -20,21 +20,8 @@ No Postgres yet. No manifests. Just the blob upload/download flow, which is the 
 - [x] `PATCH /v2/<name>/blobs/uploads/<uuid>` — append body chunks to temp file
 - [x] `PUT /v2/<name>/blobs/uploads/<uuid>` — verify SHA-256 digest against `digest` query param, move file to `/data/blobs/sha256/<digest>`
 - [x] `HEAD /v2/<name>/blobs/<digest>` — check if file exists, return `Content-Length`
-- [ ] `GET /v2/<name>/blobs/<digest>` — stream file to response
+- [x] `GET /v2/<name>/blobs/<digest>` — stream file to response
 - [x] `.env.example` with `STORAGE_PATH=/data PORT=5000`
-- [ ] Manual smoke test (see checkpoint below)
-
-### Checkpoint
-
-```bash
-cargo run &
-docker tag hello-world localhost:5000/test/hello:latest
-docker push localhost:5000/test/hello:latest
-# Should complete without error
-
-ls /tmp/gam-data/blobs/sha256/
-# Should show blob files
-```
 
 ---
 
