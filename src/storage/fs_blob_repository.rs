@@ -53,13 +53,21 @@ impl BlobRepository for FsBlobRepository {
         Ok(session)
     }
 
-    async fn get_session(&self, uuid: Uuid) -> Result<UploadSession> {
-        self.sessions
+    async fn get_session(&self, uuid: Uuid, repository: &str) -> Result<UploadSession> {
+        let session = self
+            .sessions
             .lock()
             .await
             .get(&uuid)
             .cloned()
-            .ok_or(Error::SessionNotFound(uuid))
+            .ok_or(Error::SessionNotFound(uuid))?;
+
+        if session.repository != repository
+         {
+            return Err(Error::SessionNotFound(uuid));
+        }
+
+        Ok(session)
     }
 
     async fn append_chunk(&self, uuid: Uuid, chunk: Bytes) -> Result<u64> {

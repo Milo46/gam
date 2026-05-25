@@ -17,11 +17,11 @@ No Postgres yet. No manifests. Just the blob upload/download flow, which is the 
 - [x] `src/main.rs` — axum router, bind to port, structured JSON logging
 - [x] `GET /v2/` — return `{}` with `200 OK` (Docker checks this first)
 - [x] `POST /v2/<name>/blobs/uploads/` — generate UUID, create temp file, return `Location` header
-- [ ] `PATCH /v2/<name>/blobs/uploads/<uuid>` — append body chunks to temp file
-- [ ] `PUT /v2/<name>/blobs/uploads/<uuid>` — verify SHA-256 digest against `digest` query param, move file to `/data/blobs/sha256/<digest>`
-- [ ] `HEAD /v2/<name>/blobs/<digest>` — check if file exists, return `Content-Length`
+- [x] `PATCH /v2/<name>/blobs/uploads/<uuid>` — append body chunks to temp file
+- [x] `PUT /v2/<name>/blobs/uploads/<uuid>` — verify SHA-256 digest against `digest` query param, move file to `/data/blobs/sha256/<digest>`
+- [x] `HEAD /v2/<name>/blobs/<digest>` — check if file exists, return `Content-Length`
 - [ ] `GET /v2/<name>/blobs/<digest>` — stream file to response
-- [ ] `.env.example` with `STORAGE_PATH=/data PORT=5000`
+- [x] `.env.example` with `STORAGE_PATH=/data PORT=5000`
 - [ ] Manual smoke test (see checkpoint below)
 
 ### Checkpoint

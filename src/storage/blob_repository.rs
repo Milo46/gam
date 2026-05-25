@@ -15,7 +15,7 @@ pub struct UploadSession {
 #[async_trait]
 pub trait BlobRepository: Send + Sync {
     async fn create_session(&self, repository: &str) -> Result<UploadSession>;
-    async fn get_session(&self, uuid: Uuid) -> Result<UploadSession>;
+    async fn get_session(&self, uuid: Uuid, repository: &str) -> Result<UploadSession>;
     async fn append_chunk(&self, uuid: Uuid, chunk: Bytes) -> Result<u64>;
     async fn complete_upload(&self, uuid: Uuid, expected_digest: &str) -> Result<String>;
     async fn delete_session(&self, uuid: Uuid) -> Result<()>;
