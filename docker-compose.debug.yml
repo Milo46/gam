@@ -1,0 +1,18 @@
+services:
+  db:
+    ports:
+      - "5432:5432"
+  
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.debug
+    volumes:
+      - ./src:/app/src
+      - cargo_cache:/usr/local/cargo/registry
+    environment:
+      RUST_LOG: debug
+      RUST_BACKTRACE: full
+
+volumes:
+  cargo_cache:
