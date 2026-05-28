@@ -1,4 +1,4 @@
-FROM rust:1.78-slim AS builder 
+FROM rust:1.94-slim AS builder 
 
 WORKDIR /app
 
@@ -10,6 +10,7 @@ RUN rm -f target/release/deps/gam*
 
 COPY src ./src
 RUN cargo build --release
+RUN ls -la /app/target/release/ | grep gam || true
 
 FROM debian:bookworm-slim AS runtime
 

@@ -3,6 +3,7 @@ use std::{env, path::PathBuf};
 pub struct Config {
     pub port: i32,
     pub storage_path: PathBuf,
+    pub database_url: String,
 }
 
 impl Config {
@@ -15,6 +16,8 @@ impl Config {
                 .unwrap_or_else(|_| "5000".to_string())
                 .parse()
                 .expect("PORT must be a number"),
+            database_url: env::var("DATABASE_URL")
+                .expect("DATABASE_URL must be specified by an environment variable"),
         })
     }
 }

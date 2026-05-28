@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::Router;
 
+use sqlx::PgPool;
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 use tracing::Level;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -33,6 +34,15 @@ async fn main() -> Result<()> {
 
     dotenvy::dotenv().ok();
     let config = Config::from_env().expect("Failed to load config");
+
+    let pool = PgPool::connect(&config.database_url)
+        .await
+        .expect("Failed to connect to the database");
+
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("Failed to run migrations on the database");
 
     let blob_repository = FsBlobRepository::new(config.storage_path).await?;
     let blob_repository: Arc<dyn BlobRepository> = Arc::new(blob_repository);

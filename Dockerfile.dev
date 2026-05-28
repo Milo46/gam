@@ -12,4 +12,4 @@ RUN cargo build
 
 EXPOSE 5000
 
-CMD ["cargo", "watch", "-x", "run"]
+CMD ["cargo", "watch", "--poll", "--watch", "src", "--watch", "Cargo.toml", "--watch", "Cargo.lock", "-x", "run"]
