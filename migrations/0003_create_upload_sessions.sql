@@ -2,7 +2,7 @@ CREATE TABLE upload_sessions (
     pk BIGSERIAL PRIMARY KEY,
     uuid UUID NOT NULL UNIQUE,
     repository TEXT NOT NULL,
-    offset BIGINT NOT NULL DEFAULT 0 CHECK (offset >= 0),
+    offset_bytes BIGINT NOT NULL DEFAULT 0 CHECK (offset_bytes >= 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '24 hours')

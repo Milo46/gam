@@ -9,6 +9,7 @@ RUN cargo build --release
 RUN rm -f target/release/deps/gam*
 
 COPY src ./src
+COPY migrations ./migrations
 RUN cargo build --release
 RUN ls -la /app/target/release/ | grep gam || true
 

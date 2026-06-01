@@ -1,33 +1,25 @@
-use std::{collections::HashMap, io::ErrorKind, path::PathBuf, sync::Arc};
+use std::{io::ErrorKind, path::PathBuf};
 
 use async_trait::async_trait;
 use axum::body::Bytes;
 use sha2::{Digest, Sha256};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    sync::Mutex,
-};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use uuid::Uuid;
 
 use crate::{
     errors::{Error, Result},
-    storage::blob_repository::{BlobDownload, BlobRepository, UploadSession},
+    storage::blob_storage::{BlobDownload, BlobStorage},
 };
 
-pub struct FsBlobRepository {
+pub struct FsBlobStorage {
     storage_path: PathBuf,
-    sessions: Arc<Mutex<HashMap<Uuid, UploadSession>>>,
 }
 
-impl FsBlobRepository {
+impl FsBlobStorage {
     pub async fn new(storage_path: PathBuf) -> Result<Self> {
         tokio::fs::create_dir_all(storage_path.join("uploads")).await?;
         tokio::fs::create_dir_all(storage_path.join("blobs").join("sha256")).await?;
-
-        Ok(Self {
-            storage_path,
-            sessions: Arc::new(Mutex::new(HashMap::new())),
-        })
+        Ok(Self { storage_path })
     }
 
     fn upload_path(&self, uuid: Uuid) -> PathBuf {
@@ -41,47 +33,23 @@ impl FsBlobRepository {
 }
 
 #[async_trait]
-impl BlobRepository for FsBlobRepository {
-    async fn create_session(&self, repository: &str) -> Result<UploadSession> {
-        let uuid = Uuid::new_v4();
-        tokio::fs::create_dir_all(self.storage_path.join("uploads")).await?;
+impl BlobStorage for FsBlobStorage {
+    async fn create_upload(&self, uuid: Uuid) -> Result<()> {
         tokio::fs::File::create(self.upload_path(uuid)).await?;
-        let session = UploadSession {
-            uuid,
-            repository: repository.to_string(),
-            offset: 0,
-        };
-        self.sessions.lock().await.insert(uuid, session.clone());
-        Ok(session)
+        Ok(())
     }
 
-    async fn get_session(&self, uuid: Uuid, repository: &str) -> Result<UploadSession> {
-        let session = self
-            .sessions
-            .lock()
-            .await
-            .get(&uuid)
-            .cloned()
-            .ok_or(Error::SessionNotFound(uuid))?;
-
-        if session.repository != repository {
-            return Err(Error::SessionNotFound(uuid));
-        }
-
-        Ok(session)
-    }
-
-    async fn append_chunk(&self, uuid: Uuid, chunk: Bytes) -> Result<u64> {
+    async fn append_chunk(&self, uuid: Uuid, chunk: Bytes) -> Result<i64> {
         let mut file = tokio::fs::OpenOptions::new()
             .append(true)
             .open(self.upload_path(uuid))
             .await?;
         file.write_all(&chunk).await?;
-        let offset = file.metadata().await?.len();
+        let offset = file.metadata().await?.len() as i64;
         Ok(offset)
     }
 
-    async fn complete_upload(&self, uuid: Uuid, expected_digest: &str) -> Result<String> {
+    async fn finalize_upload(&self, uuid: Uuid, digest: &str) -> Result<String> {
         let upload_path = self.upload_path(uuid);
         let mut file = tokio::fs::File::open(&upload_path).await?;
         let mut hasher = Sha256::new();
@@ -102,32 +70,34 @@ impl BlobRepository for FsBlobRepository {
                 .map(|byte| format!("{:02x}", byte))
                 .collect::<String>()
         );
-        if actual != expected_digest {
+        if actual != digest {
             tokio::fs::remove_file(&upload_path).await?;
             return Err(Error::DigestMismatch {
-                expected: expected_digest.to_string(),
+                expected: digest.to_string(),
                 actual,
             });
         }
 
-        let final_path = self.blob_path(expected_digest);
+        let final_path = self.blob_path(digest);
         tokio::fs::create_dir_all(final_path.parent().unwrap()).await?;
         tokio::fs::rename(upload_path, final_path).await?;
 
         Ok(actual)
     }
 
+    async fn delete_upload(&self, uuid: Uuid) -> Result<()> {
+        match tokio::fs::remove_file(self.upload_path(uuid)).await {
+            Ok(()) => Ok(()),
+            Err(err) if err.kind() == ErrorKind::NotFound => Err(Error::UploadNotFound(uuid)),
+            Err(err) => Err(err.into()),
+        }
+    }
+
     async fn blob_exists(&self, digest: &str) -> Result<bool> {
         Ok(self.blob_path(digest).exists())
     }
 
-    async fn delete_session(&self, uuid: Uuid) -> Result<()> {
-        self.sessions.lock().await.remove(&uuid);
-        tokio::fs::remove_file(self.upload_path(uuid)).await?;
-        Ok(())
-    }
-
-    async fn get_blob_size(&self, digest: &str) -> Result<u64> {
+    async fn blob_size(&self, digest: &str) -> Result<u64> {
         match tokio::fs::metadata(self.blob_path(digest)).await {
             Ok(metadata) => Ok(metadata.len()),
             Err(err) if err.kind() == ErrorKind::NotFound => {
@@ -143,6 +113,16 @@ impl BlobRepository for FsBlobRepository {
                 size: Some(file.metadata().await?.len()),
                 reader: Box::new(file),
             }),
+            Err(err) if err.kind() == ErrorKind::NotFound => {
+                Err(Error::BlobNotFound(digest.to_string()))
+            }
+            Err(err) => Err(err.into()),
+        }
+    }
+
+    async fn delete_blob(&self, digest: &str) -> Result<()> {
+        match tokio::fs::remove_file(self.blob_path(digest)).await {
+            Ok(()) => Ok(()),
             Err(err) if err.kind() == ErrorKind::NotFound => {
                 Err(Error::BlobNotFound(digest.to_string()))
             }

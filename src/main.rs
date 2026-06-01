@@ -10,12 +10,15 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use crate::{
     config::Config,
     errors::Result,
-    storage::{blob_repository::BlobRepository, fs_blob_repository::FsBlobRepository},
+    services::blob_service::BlobService,
+    storage::{fs_blob_storage::FsBlobStorage, session_repository::PgSessionRepository},
 };
 
 pub mod api;
 pub mod config;
 pub mod errors;
+pub mod models;
+pub mod services;
 pub mod storage;
 
 fn init_tracing() {
@@ -44,11 +47,13 @@ async fn main() -> Result<()> {
         .await
         .expect("Failed to run migrations on the database");
 
-    let blob_repository = FsBlobRepository::new(config.storage_path).await?;
-    let blob_repository: Arc<dyn BlobRepository> = Arc::new(blob_repository);
+    let blob_storage = Arc::new(FsBlobStorage::new(config.storage_path).await?);
+    let session_repository = Arc::new(PgSessionRepository::new(pool.clone()));
+
+    let blob_service = Arc::new(BlobService::new(blob_storage, session_repository));
 
     let app = Router::new()
-        .nest("/v2/", api::v2::router(blob_repository))
+        .nest("/v2/", api::v2::router(blob_service))
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))

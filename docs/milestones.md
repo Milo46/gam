@@ -32,10 +32,10 @@ Add Postgres. Implement the manifest endpoints. After this milestone, a pushed i
 
 ### Tasks
 
-- [ ] Add dependencies: `sqlx` (features: `postgres`, `runtime-tokio`, `migrate`, `uuid`, `time`), `dotenv`
-- [ ] `migrations/0001_create_manifests.sql`
-- [ ] `migrations/0002_create_tags.sql`
-- [ ] `migrations/0003_create_upload_sessions.sql`
+- [x] Add dependencies: `sqlx` (features: `postgres`, `runtime-tokio`, `migrate`, `uuid`, `time`), `dotenv`
+- [x] `migrations/0001_create_manifests.sql`
+- [x] `migrations/0002_create_tags.sql`
+- [x] `migrations/0003_create_upload_sessions.sql`
 - [ ] Move upload session state from in-memory (M1 used a `HashMap`) to Postgres
 - [ ] `src/storage/metadata.rs` — Postgres queries: insert manifest, upsert tag, get manifest by tag/digest, list tags
 - [ ] `PUT /v2/<name>/manifests/<reference>` — store manifest content + media type, upsert tag row
@@ -43,7 +43,7 @@ Add Postgres. Implement the manifest endpoints. After this milestone, a pushed i
 - [ ] `GET /v2/<name>/tags/list` — return `{"name": "<name>", "tags": [...]}`
 - [ ] `GET /readyz` — verify Postgres connectivity, return `200` or `503`
 - [ ] `GET /healthz` — always `200 OK`
-- [ ] `docker-compose.yml` with `gam` + `postgres` services
+- [x] `docker-compose.yml` with `gam` + `postgres` services
 - [ ] End-to-end test (see checkpoint below)
 
 ### Checkpoint

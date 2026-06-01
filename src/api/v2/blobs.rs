@@ -3,14 +3,14 @@ use std::sync::Arc;
 use axum::{
     body::{Body, Bytes},
     extract::{Path, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::IntoResponse,
 };
 use serde::Deserialize;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
-use crate::{errors::Result, storage::blob_repository::BlobRepository};
+use crate::{errors::Result, services::blob_service::BlobService};
 
 const DOCKER_CONTENT_DIGEST: &str = "Docker-Content-Digest";
 const DOCKER_UPLOAD_UUID: &str = "Docker-Upload-UUID";
@@ -21,7 +21,7 @@ pub struct CompleteUploadParams {
 }
 
 pub async fn start_upload(
-    State(repo): State<Arc<dyn BlobRepository>>,
+    State(repo): State<Arc<BlobService>>,
     Path(name): Path<String>,
 ) -> Result<impl IntoResponse> {
     let session = repo.create_session(&name).await?;
@@ -39,14 +39,14 @@ pub async fn start_upload(
 }
 
 pub async fn patch_upload(
-    State(repo): State<Arc<dyn BlobRepository>>,
+    State(repo): State<Arc<BlobService>>,
     Path((name, uuid)): Path<(String, Uuid)>,
     body: Bytes,
 ) -> Result<impl IntoResponse> {
     let session = repo.get_session(uuid, &name).await?;
 
     let new_offset = if body.is_empty() {
-        session.offset
+        session.offset_bytes
     } else {
         repo.append_chunk(uuid, body).await?
     };
@@ -64,7 +64,7 @@ pub async fn patch_upload(
 }
 
 pub async fn complete_upload(
-    State(repo): State<Arc<dyn BlobRepository>>,
+    State(repo): State<Arc<BlobService>>,
     Path((name, uuid)): Path<(String, Uuid)>,
     Query(params): Query<CompleteUploadParams>,
     body: Bytes,
@@ -85,8 +85,17 @@ pub async fn complete_upload(
     Ok((StatusCode::CREATED, headers))
 }
 
+pub async fn delete_upload(
+    State(repo): State<Arc<BlobService>>,
+    Path((name, uuid)): Path<(String, Uuid)>,
+) -> Result<impl IntoResponse> {
+    repo.get_session(uuid, &name).await?;
+    repo.delete_session(uuid).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn check_blob(
-    State(repo): State<Arc<dyn BlobRepository>>,
+    State(repo): State<Arc<BlobService>>,
     Path((_name, digest)): Path<(String, String)>,
 ) -> Result<impl IntoResponse> {
     let blob_size = repo.get_blob_size(&digest).await?;
@@ -99,7 +108,7 @@ pub async fn check_blob(
 }
 
 pub async fn stream_file(
-    State(repo): State<Arc<dyn BlobRepository>>,
+    State(repo): State<Arc<BlobService>>,
     Path((_name, digest)): Path<(String, String)>,
 ) -> Result<impl IntoResponse> {
     let download = repo.open_blob(&digest).await?;
@@ -117,4 +126,12 @@ pub async fn stream_file(
     }
 
     Ok((StatusCode::OK, headers, body))
+}
+
+pub async fn delete_blob(
+    State(repo): State<Arc<BlobService>>,
+    Path((_name, digest)): Path<(String, String)>,
+) -> Result<impl IntoResponse> {
+    repo.delete_blob(&digest).await?;
+    Ok(StatusCode::ACCEPTED)
 }

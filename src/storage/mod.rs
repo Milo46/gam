@@ -1,2 +1,3 @@
-pub mod blob_repository;
-pub mod fs_blob_repository;
+pub mod blob_storage;
+pub mod fs_blob_storage;
+pub mod session_repository;

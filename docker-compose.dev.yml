@@ -28,8 +28,6 @@ services:
     env_file: .env
     volumes:
       - .:/app
-      # - cargo_cache:/usr/local/cargo/registry
-      # - cargo_target:/tmp/target
     environment:
       RUST_LOG: debug
       RUST_BACKTRACE: full
