@@ -53,23 +53,21 @@ impl BlobStorage for FsBlobStorage {
         let upload_path = self.upload_path(uuid);
         let mut file = tokio::fs::File::open(&upload_path).await?;
         let mut hasher = Sha256::new();
-        let mut buf = [0u8; 8192];
-        loop {
-            let n = file.read(&mut buf).await?;
-            if n == 0 {
-                break;
-            }
-            hasher.update(&buf[..n]);
-        }
+        // let mut buf = [0u8; 8192];
+        // loop {
+        //     let n = file.read(&mut buf).await?;
+        //     if n == 0 {
+        //         break;
+        //     }
+        //     hasher.update(&buf[..n]);
+        // }
 
-        let actual = format!(
-            "sha256:{}",
-            hasher
-                .finalize()
-                .iter()
-                .map(|byte| format!("{:02x}", byte))
-                .collect::<String>()
-        );
+        let mut buf = Vec::new();
+
+        file.read_to_end(&mut buf).await?;
+        hasher.update(&buf);
+
+        let actual = format!("sha256:{}", hex::encode(hasher.finalize()));
         if actual != digest {
             tokio::fs::remove_file(&upload_path).await?;
             return Err(Error::DigestMismatch {

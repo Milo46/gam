@@ -37,7 +37,6 @@ pub trait SessionRepository: Send + Sync {
     async fn delete_session(&self, uuid: Uuid) -> Result<UploadSession>;
 }
 
-#[derive(Clone)]
 pub struct PgSessionRepository {
     pool: PgPool,
 }

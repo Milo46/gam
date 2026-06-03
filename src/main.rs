@@ -10,12 +10,16 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use crate::{
     config::Config,
     errors::Result,
-    services::blob_service::BlobService,
-    storage::{fs_blob_storage::FsBlobStorage, session_repository::PgSessionRepository},
+    services::{blob_service::BlobService, manifest_service::ManifestService},
+    storage::{
+        fs_blob_storage::FsBlobStorage, manifest_repository::PgManifestRepository,
+        session_repository::PgSessionRepository, tag_repository::PgTagRepository,
+    },
 };
 
 pub mod api;
 pub mod config;
+pub mod digest;
 pub mod errors;
 pub mod models;
 pub mod services;
@@ -47,13 +51,20 @@ async fn main() -> Result<()> {
         .await
         .expect("Failed to run migrations on the database");
 
-    let blob_storage = Arc::new(FsBlobStorage::new(config.storage_path).await?);
-    let session_repository = Arc::new(PgSessionRepository::new(pool.clone()));
+    let blob_service = {
+        let blob_storage = Arc::new(FsBlobStorage::new(config.storage_path).await?);
+        let session_repository = Arc::new(PgSessionRepository::new(pool.clone()));
+        Arc::new(BlobService::new(blob_storage, session_repository))
+    };
 
-    let blob_service = Arc::new(BlobService::new(blob_storage, session_repository));
+    let manifest_service = {
+        let manifest_repository = Arc::new(PgManifestRepository::new(pool.clone()));
+        let tag_repository = Arc::new(PgTagRepository::new(pool.clone()));
+        Arc::new(ManifestService::new(manifest_repository, tag_repository))
+    };
 
     let app = Router::new()
-        .nest("/v2/", api::v2::router(blob_service))
+        .nest("/v2/", api::v2::router(blob_service, manifest_service))
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))

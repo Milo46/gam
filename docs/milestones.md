@@ -36,11 +36,11 @@ Add Postgres. Implement the manifest endpoints. After this milestone, a pushed i
 - [x] `migrations/0001_create_manifests.sql`
 - [x] `migrations/0002_create_tags.sql`
 - [x] `migrations/0003_create_upload_sessions.sql`
-- [ ] Move upload session state from in-memory (M1 used a `HashMap`) to Postgres
-- [ ] `src/storage/metadata.rs` — Postgres queries: insert manifest, upsert tag, get manifest by tag/digest, list tags
-- [ ] `PUT /v2/<name>/manifests/<reference>` — store manifest content + media type, upsert tag row
-- [ ] `GET /v2/<name>/manifests/<reference>` — resolve tag → digest if needed, return manifest with correct `Content-Type`
-- [ ] `GET /v2/<name>/tags/list` — return `{"name": "<name>", "tags": [...]}`
+- [x] Move upload session state from in-memory (M1 used a `HashMap`) to Postgres
+- [x] `src/storage/metadata.rs` — Postgres queries: insert manifest, upsert tag, get manifest by tag/digest, list tags
+- [x] `PUT /v2/<name>/manifests/<reference>` — store manifest content + media type, upsert tag row
+- [x] `GET /v2/<name>/manifests/<reference>` — resolve tag → digest if needed, return manifest with correct `Content-Type`
+- [x] `GET /v2/<name>/tags/list` — return `{"name": "<name>", "tags": [...]}`
 - [ ] `GET /readyz` — verify Postgres connectivity, return `200` or `503`
 - [ ] `GET /healthz` — always `200 OK`
 - [x] `docker-compose.yml` with `gam` + `postgres` services

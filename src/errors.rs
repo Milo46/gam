@@ -1,7 +1,9 @@
 use axum::{
     http::{header::InvalidHeaderValue, StatusCode},
     response::{IntoResponse, Response},
+    Json,
 };
+use serde_json::json;
 use uuid::Uuid;
 
 #[derive(Debug, thiserror::Error)]
@@ -18,6 +20,18 @@ pub enum Error {
     #[error("blob not found: {0}")]
     BlobNotFound(String),
 
+    #[error("manifest not found: {repository} {digest}")]
+    ManifestNotFound { repository: String, digest: String },
+
+    #[error("invalid manifest")]
+    InvalidManifest,
+
+    #[error("tag not found: {repository} {reference}")]
+    TagNotFound {
+        repository: String,
+        reference: String,
+    },
+
     #[error("invalid header value: {0}")]
     InvalidHeader(#[from] InvalidHeaderValue),
 
@@ -26,6 +40,23 @@ pub enum Error {
 
     #[error("database error: {0}")]
     Database(#[from] sqlx::Error),
+
+    #[error("json error: {0}")]
+    Json(#[from] serde_json::Error),
+}
+
+impl Error {
+    pub fn oci_code(&self) -> &'static str {
+        match self {
+            Error::ManifestNotFound { .. } => "MANIFEST_UNKNOWN",
+            Error::BlobNotFound(_) => "BLOB_UNKNOWN",
+            Error::DigestMismatch { .. } => "DIGEST_INVALID",
+            Error::InvalidManifest => "MANIFEST_INVALID",
+            Error::Json(_) => "MANIFEST_INVALID",
+            Error::TagNotFound { .. } => "NAME_UNKNOWN",
+            _ => "INTERNAL_ERROR",
+        }
+    }
 }
 
 impl IntoResponse for Error {
@@ -34,12 +65,38 @@ impl IntoResponse for Error {
             Error::SessionNotFound(_) => StatusCode::NOT_FOUND,
             Error::UploadNotFound(_) => StatusCode::NOT_FOUND,
             Error::BlobNotFound(_) => StatusCode::NOT_FOUND,
+            Error::ManifestNotFound { .. } => StatusCode::NOT_FOUND,
+            Error::InvalidManifest => StatusCode::BAD_REQUEST,
+            Error::TagNotFound { .. } => StatusCode::NOT_FOUND,
             Error::DigestMismatch { .. } => StatusCode::BAD_REQUEST,
             Error::InvalidHeader(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Error::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Error::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Error::Json(_) => StatusCode::BAD_REQUEST,
         };
-        (status, self.to_string()).into_response()
+
+        let oci_code = &self.oci_code();
+
+        let body_message = match &self {
+            Error::Database(e) => {
+                tracing::error!(error = %e, "database error");
+                "internal server error".to_string()
+            }
+            Error::Io(e) => {
+                tracing::error!(error = %e, "io error");
+                "internal server error".to_string()
+            }
+            _ => self.to_string(),
+        };
+
+        let body = Json(json!({
+            "errors": [{
+                "code": oci_code,
+                "message": body_message,
+            }]
+        }));
+
+        (status, body).into_response()
     }
 }
 

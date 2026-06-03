@@ -29,7 +29,6 @@ pub async fn start_upload(
 
     let mut headers = HeaderMap::new();
     headers.insert(header::LOCATION, HeaderValue::from_str(&location)?);
-    headers.insert(header::RANGE, HeaderValue::from_static("0-0"));
     headers.insert(
         DOCKER_UPLOAD_UUID,
         HeaderValue::from_str(session.uuid.to_string().as_str())?,
