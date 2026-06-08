@@ -41,10 +41,10 @@ Add Postgres. Implement the manifest endpoints. After this milestone, a pushed i
 - [x] `PUT /v2/<name>/manifests/<reference>` — store manifest content + media type, upsert tag row
 - [x] `GET /v2/<name>/manifests/<reference>` — resolve tag → digest if needed, return manifest with correct `Content-Type`
 - [x] `GET /v2/<name>/tags/list` — return `{"name": "<name>", "tags": [...]}`
-- [ ] `GET /readyz` — verify Postgres connectivity, return `200` or `503`
-- [ ] `GET /healthz` — always `200 OK`
+- [x] `GET /readyz` — verify Postgres connectivity, return `200` or `503`
+- [x] `GET /healthz` — always `200 OK`
 - [x] `docker-compose.yml` with `gam` + `postgres` services
-- [ ] End-to-end test (see checkpoint below)
+- [x] End-to-end test (see checkpoint below)
 
 ### Checkpoint
 

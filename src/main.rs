@@ -1,13 +1,10 @@
 use std::sync::Arc;
 
-use axum::Router;
-
 use sqlx::PgPool;
-use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
-use tracing::Level;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{
+    api::server::AppState,
     config::Config,
     errors::Result,
     services::{blob_service::BlobService, manifest_service::ManifestService},
@@ -63,13 +60,7 @@ async fn main() -> Result<()> {
         Arc::new(ManifestService::new(manifest_repository, tag_repository))
     };
 
-    let app = Router::new()
-        .nest("/v2/", api::v2::router(blob_service, manifest_service))
-        .layer(
-            TraceLayer::new_for_http()
-                .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
-                .on_response(DefaultOnResponse::new().level(Level::INFO)),
-        );
+    let app = api::server::router(AppState::new(blob_service, manifest_service, pool));
 
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", config.port))
         .await
