@@ -135,9 +135,9 @@ Add HTTP Basic auth and a minimal web UI. After this milestone, the registry is 
 
 ### Tasks
 
-- [ ] `src/auth.rs` — Basic auth middleware: decode `Authorization` header, verify password against bcrypt hash stored in `SECRET_AUTH_PASSWORD_HASH` env var
-- [ ] Apply auth middleware to all `/v2/*` routes (not `/healthz` or `/readyz`)
-- [ ] Unauthenticated requests return `401` with `WWW-Authenticate: Basic realm="gam"`
+- [x] `src/auth.rs` — Basic auth middleware: decode `Authorization` header, verify password against bcrypt hash stored in `SECRET_AUTH_PASSWORD_HASH` env var
+- [x] Apply auth middleware to all `/v2/*` routes (not `/healthz` or `/readyz`)
+- [x] Unauthenticated requests return `401` with `WWW-Authenticate: Basic realm="gam"`
 - [ ] `docs/auth.md` — how to generate a bcrypt hash, configure the Secret, set up `imagePullSecrets`
 - [ ] `src/api/ui.rs` — `GET /ui` returns an HTML page listing repositories and tags (query Postgres, render with string templating — no JS framework needed)
 - [ ] UI shows per-tag: tag name, manifest digest (truncated), push timestamp
