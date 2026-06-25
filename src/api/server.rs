@@ -13,8 +13,8 @@ use crate::{
 
 #[derive(Clone)]
 pub struct AppState {
-    blob_service: Arc<BlobService>,
-    manifest_service: Arc<ManifestService>,
+    pub blob_service: Arc<BlobService>,
+    pub manifest_service: Arc<ManifestService>,
     db_pool: PgPool,
 }
 
@@ -99,14 +99,11 @@ pub fn router(app_state: AppState) -> Router {
     let docker_helpers = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
-        .with_state(app_state.db_pool);
+        .with_state(app_state.db_pool.clone());
 
     Router::new()
         .merge(docker_helpers)
-        .nest(
-            "/v2/",
-            api::v2::router(app_state.blob_service, app_state.manifest_service),
-        )
+        .nest("/v2/", api::v2::router(app_state))
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))

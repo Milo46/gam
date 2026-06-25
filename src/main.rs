@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use sqlx::PgPool;
+use tower::{make::Shared, util::MapRequestLayer, Layer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{
@@ -61,6 +62,8 @@ async fn main() -> Result<()> {
     };
 
     let app = api::server::router(AppState::new(blob_service, manifest_service, pool));
+    let app = MapRequestLayer::new(crate::api::middleware::normalize_registry_request).layer(app);
+    let app = Shared::new(app);
 
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", config.port))
         .await

@@ -50,7 +50,8 @@ pub async fn patch_upload(
         repo.append_chunk(uuid, body).await?
     };
 
-    let range = format!("0-{}", new_offset.saturating_sub(1));
+    let range_end = if new_offset == 0 { 0 } else { new_offset - 1 };
+    let range = format!("0-{}", range_end);
 
     let mut headers = HeaderMap::new();
     headers.insert(header::RANGE, HeaderValue::from_str(&range)?);

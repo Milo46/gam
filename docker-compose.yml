@@ -16,6 +16,12 @@ services:
       timeout: 5s
       retries: 5
     
+  volume-init:
+    image: busybox
+    command: ["sh", "-c", "chown -R 65532:65532 /data"]
+    volumes:
+      - storage_data:/data
+
   backend:
     build:
       context: .
@@ -24,14 +30,19 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      volume-init:
+        condition: service_completed_successfully
     env_file: .env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-appuser}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-appdb}
       RUST_LOG: info
       STORAGE_PATH: ${STORAGE_PATH:-/data}
       PORT: ${PORT:-5000}
+    volumes:
+      - storage_data:/data
     ports:
       - "${PORT:-5000}:5000"
   
 volumes:
   postgres_data:
+  storage_data:

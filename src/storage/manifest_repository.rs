@@ -155,18 +155,32 @@ impl ManifestRepository for PgManifestRepository {
     async fn delete(&self, repository: &str, digest: &str) -> Result<Manifest> {
         let mut tx = self.pool.begin().await?;
 
-        let blobs = sqlx::query_as::<_, ManifestBlobRow>(
-            r#"
-            SELECT * FROM manifest_blobs mb
-            JOIN manifests m ON m.id = mb.manifest_id
-            WHERE m.repository = $1 AND m.manifest_digest = $2
-            ORDER BY mb.ord
-            "#,
+        // Lock the manifest row to prevent concurrent tag inserts that would
+        // otherwise race with our deletion and cause FK constraint failures.
+        let manifest_id: i64 = sqlx::query_scalar(
+            "SELECT id FROM manifests WHERE repository = $1 AND manifest_digest = $2 FOR UPDATE",
         )
         .bind(repository)
         .bind(digest)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(Error::ManifestNotFound {
+            repository: repository.to_string(),
+            digest: digest.to_string(),
+        })?;
+
+        let blobs = sqlx::query_as::<_, ManifestBlobRow>(
+            "SELECT * FROM manifest_blobs WHERE manifest_id = $1 ORDER BY ord",
+        )
+        .bind(manifest_id)
         .fetch_all(&mut *tx)
         .await?;
+
+        sqlx::query("DELETE FROM tags WHERE repository = $1 AND manifest_digest = $2")
+            .bind(repository)
+            .bind(digest)
+            .execute(&mut *tx)
+            .await?;
 
         let row = sqlx::query_as::<_, ManifestRow>(
             "DELETE FROM manifests WHERE repository = $1 AND manifest_digest = $2 RETURNING *",

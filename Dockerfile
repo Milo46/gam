@@ -2,28 +2,28 @@ FROM rust:1.94-slim AS builder
 
 WORKDIR /app
 
+RUN apt-get update && apt-get install -y musl-tools && rm -rf /var/lib/apt/lists/*
+RUN rustup target add x86_64-unknown-linux-musl
+
 COPY Cargo.toml Cargo.lock ./
 
 RUN mkdir src && echo "fn main() {}" > src/main.rs
-RUN cargo build --release
-RUN rm -f target/release/deps/gam*
+RUN RUSTFLAGS="-C target-feature=+crt-static" \
+    cargo build --release --target x86_64-unknown-linux-musl
+RUN rm -f target/x86_64-unknown-linux-musl/release/deps/gam*
 
 COPY src ./src
 COPY migrations ./migrations
-RUN cargo build --release
-RUN ls -la /app/target/release/ | grep gam || true
+RUN RUSTFLAGS="-C target-feature=+crt-static" \
+    cargo build --release --target x86_64-unknown-linux-musl
 
-FROM debian:bookworm-slim AS runtime
+RUN mkdir -p /data && chown 65532:65532 /data
 
-WORKDIR /app
+FROM gcr.io/distroless/static-debian12 AS runtime
 
-RUN apt-get update && apt-get install -y \
-    ca-certificates \
-    libssl3 \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY --from=builder /app/target/release/gam .
+COPY --from=builder /app/target/x86_64-unknown-linux-musl/release/gam /gam
+COPY --from=builder /data /data
 
 EXPOSE 5000
-
-CMD ["./gam"]
+USER nonroot
+CMD ["/gam"]

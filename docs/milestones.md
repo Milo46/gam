@@ -64,18 +64,18 @@ docker run --rm localhost:5000/test/alpine:latest echo "it works"
 ## M3 — Docker image and multi-stage build
 **Days 5–6 · Goal: production container image under 20MB**
 
-Containerise the registry itself. After this milestone, the registry can run anywhere Docker runs — no Rust toolchain needed.
+Containerise the registry itself. After this milestonPe, the registry can run anywhere Docker runs — no Rust toolchain needed.
 
 ### Tasks
 
-- [ ] `Dockerfile` — multi-stage build:
+- [x] `Dockerfile` — multi-stage build:
   - Stage 1 (`builder`): `rust:1.78-alpine`, install `musl-tools`, build with `RUSTFLAGS="-C target-feature=+crt-static"`
   - Stage 2 (`runtime`): `alpine:3.19`, copy binary, create non-root user `gam`, set `USER gam`
-- [ ] Verify final image size: `docker image ls gam` — must be under 20MB
-- [ ] Update `docker-compose.yml` to build from `Dockerfile` instead of `cargo run`
-- [ ] `.dockerignore` — exclude `target/`, `.git/`, `*.md`
-- [ ] `README.md` quickstart section — `docker compose up` instructions
-- [ ] Verify `NF-12`: container runs as non-root (`docker inspect` → `User` field)
+- [x] Verify final image size: `docker image ls gam` — must be under 20MB
+- [x] Update `docker-compose.yml` to build from `Dockerfile` instead of `cargo run`
+- [x] `.dockerignore` — exclude `target/`, `.git/`, `*.md`
+- [x] `README.md` quickstart section — `docker compose up` instructions
+- [x] Verify `NF-12`: container runs as non-root (`docker inspect` → `User` field)
 
 ### Checkpoint
 
