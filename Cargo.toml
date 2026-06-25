@@ -22,3 +22,5 @@ uuid = { version = "1.23.1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 hex = "0.4"
 serde_urlencoded = "0.7.1"
+base64 = "0.22.1"
+bcrypt = "0.19.2"

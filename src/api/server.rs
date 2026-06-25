@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use axum::{extract::State, http::StatusCode, response::IntoResponse, routing::get, Json, Router};
+use axum::{
+    extract::State, http::StatusCode, middleware, response::IntoResponse, routing::get, Json,
+    Router,
+};
 use serde::Serialize;
 use sqlx::PgPool;
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
@@ -8,6 +11,7 @@ use tracing::Level;
 
 use crate::{
     api,
+    auth::{basic_auth_middleware, AuthConfig},
     services::{blob_service::BlobService, manifest_service::ManifestService},
 };
 
@@ -15,6 +19,7 @@ use crate::{
 pub struct AppState {
     pub blob_service: Arc<BlobService>,
     pub manifest_service: Arc<ManifestService>,
+    pub auth_config: AuthConfig,
     db_pool: PgPool,
 }
 
@@ -22,11 +27,13 @@ impl AppState {
     pub fn new(
         blob_service: Arc<BlobService>,
         manifest_service: Arc<ManifestService>,
+        auth_config: AuthConfig,
         db_pool: PgPool,
     ) -> Self {
         AppState {
             blob_service,
             manifest_service,
+            auth_config,
             db_pool,
         }
     }
@@ -96,14 +103,24 @@ async fn readyz(State(pool): State<PgPool>) -> impl IntoResponse {
 }
 
 pub fn router(app_state: AppState) -> Router {
+    let db_pool = app_state.db_pool.clone();
+    let auth_config = app_state.auth_config.clone();
+
     let docker_helpers = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
-        .with_state(app_state.db_pool.clone());
+        .with_state(db_pool);
+
+    let protected_routes = Router::new()
+        .nest("/v2/", api::v2::router(app_state))
+        .layer(middleware::from_fn_with_state(
+            auth_config,
+            basic_auth_middleware,
+        ));
 
     Router::new()
         .merge(docker_helpers)
-        .nest("/v2/", api::v2::router(app_state))
+        .merge(protected_routes)
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))

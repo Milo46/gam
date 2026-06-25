@@ -6,6 +6,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{
     api::server::AppState,
+    auth::AuthConfig,
     config::Config,
     errors::Result,
     services::{blob_service::BlobService, manifest_service::ManifestService},
@@ -16,6 +17,7 @@ use crate::{
 };
 
 pub mod api;
+pub mod auth;
 pub mod config;
 pub mod digest;
 pub mod errors;
@@ -61,7 +63,16 @@ async fn main() -> Result<()> {
         Arc::new(ManifestService::new(manifest_repository, tag_repository))
     };
 
-    let app = api::server::router(AppState::new(blob_service, manifest_service, pool));
+    let auth_config = AuthConfig {
+        password_hash: config.password_hash,
+    };
+
+    let app = api::server::router(AppState::new(
+        blob_service,
+        manifest_service,
+        auth_config,
+        pool,
+    ));
     let app = MapRequestLayer::new(crate::api::middleware::normalize_registry_request).layer(app);
     let app = Shared::new(app);
 
