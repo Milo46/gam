@@ -12,7 +12,7 @@ use crate::api::{
         blobs::{
             check_blob, complete_upload, delete_blob, delete_upload, patch_upload, stream_file,
         },
-        manifests::{delete_manifest, get_manifest, list_tags, upload_manifest},
+        manifests::{delete_manifest, get_manifest, get_repositories, list_tags, upload_manifest},
     },
 };
 
@@ -41,6 +41,7 @@ pub fn router(app_state: AppState) -> Router {
         .route("/{name}/manifests/{*reference}", get(get_manifest))
         .route("/{name}/manifests/{*reference}", delete(delete_manifest))
         .route("/{name}/tags/list", get(list_tags))
+        .route("/_catalog", get(get_repositories))
         .with_state(app_state.manifest_service);
 
     Router::new()

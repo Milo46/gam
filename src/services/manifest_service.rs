@@ -110,4 +110,8 @@ impl ManifestService {
     pub async fn get_tags(&self, repository: &str) -> Result<Vec<Tag>> {
         Ok(self.tag_repository.get_all(repository).await?)
     }
+
+    pub async fn get_repositories(&self, last: Option<&str>, n: i64) -> Result<Vec<String>> {
+        Ok(self.manifest_repository.list_repositories(last, n).await?)
+    }
 }

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     body::Bytes,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{
         header::{self, CONTENT_TYPE},
         HeaderMap, HeaderValue, StatusCode,
@@ -10,6 +10,7 @@ use axum::{
     response::IntoResponse,
     Json,
 };
+use serde::Deserialize;
 use serde_json::json;
 
 use crate::{
@@ -84,4 +85,39 @@ pub async fn list_tags(
         "name": name,
         "tags": tag_names,
     })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CatalogQuery {
+    n: Option<i64>,
+    last: Option<String>,
+}
+
+pub async fn get_repositories(
+    State(service): State<Arc<ManifestService>>,
+    Query(params): Query<CatalogQuery>,
+) -> Result<impl IntoResponse> {
+    let n = params.n.unwrap_or(100).clamp(1, 1000);
+    let last = params.last.as_deref();
+
+    let repositories = service.get_repositories(last, n).await?;
+
+    let mut response = (
+        StatusCode::OK,
+        Json(json!({
+            "repositories": repositories,
+        })),
+    )
+        .into_response();
+
+    if repositories.len() as i64 == n {
+        if let Some(last_repo) = repositories.last() {
+            let next_link = format!("</v2/_catalog?n={}&last={}>; rel=\"next\"", n, last_repo);
+            response
+                .headers_mut()
+                .insert(header::LINK, next_link.parse().unwrap());
+        }
+    }
+
+    Ok(response)
 }

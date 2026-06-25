@@ -62,6 +62,7 @@ pub trait ManifestRepository: Send + Sync {
     async fn put(&self, name: &str, manifest: &Manifest) -> Result<String>;
     async fn delete(&self, repository: &str, digest: &str) -> Result<Manifest>;
     async fn exists(&self, repository: &str, digest: &str) -> Result<bool>;
+    async fn list_repositories(&self, last: Option<&str>, n: i64) -> Result<Vec<String>>;
 }
 
 pub struct PgManifestRepository {
@@ -209,5 +210,22 @@ impl ManifestRepository for PgManifestRepository {
         .await?;
 
         Ok(exists)
+    }
+
+    async fn list_repositories(&self, last: Option<&str>, n: i64) -> Result<Vec<String>> {
+        let repos: Vec<String> = sqlx::query_scalar(
+            r#"
+            SELECT DISTINCT repository FROM manifests
+            WHERE ($1::text IS NULL OR repository > $1)
+            ORDER BY repository
+            LIMIT $2
+            "#,
+        )
+        .bind(last)
+        .bind(n)
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(repos)
     }
 }
