@@ -1,3 +1,4 @@
 /target
 .env
 data
+frontend/node_modules
