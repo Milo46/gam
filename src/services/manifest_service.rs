@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use chrono::Utc;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     errors::{Error, Result},
@@ -28,6 +28,13 @@ struct RawManifest {
     media_type: Option<String>,
     config: RawManifestBlob,
     layers: Vec<RawManifestBlob>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ImageSummary {
+    pub tag: String,
+    pub total_size: u64,
+    pub layer_count: usize,
 }
 
 pub struct ManifestService {
@@ -113,5 +120,22 @@ impl ManifestService {
 
     pub async fn get_repositories(&self, last: Option<&str>, n: i64) -> Result<Vec<String>> {
         Ok(self.manifest_repository.list_repositories(last, n).await?)
+    }
+
+    pub async fn get_image_summary(
+        &self,
+        repository: &str,
+        reference: &str,
+    ) -> Result<ImageSummary> {
+        let digest = self.tag_repository.resolve(repository, reference).await?;
+        let manifest = self.manifest_repository.get(repository, &digest).await?;
+        let total_size =
+            manifest.config_size as u64 + manifest.blobs.iter().map(|l| l.size as u64).sum::<u64>();
+
+        Ok(ImageSummary {
+            tag: reference.to_string(),
+            total_size,
+            layer_count: manifest.blobs.len(),
+        })
     }
 }

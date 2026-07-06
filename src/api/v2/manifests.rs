@@ -121,3 +121,12 @@ pub async fn get_repositories(
 
     Ok(response)
 }
+
+pub async fn get_manifest_summary(
+    State(service): State<Arc<ManifestService>>,
+    Path((name, reference)): Path<(String, String)>,
+) -> Result<impl IntoResponse> {
+    let summary = service.get_image_summary(&name, &reference).await?;
+
+    Ok((StatusCode::OK, Json(summary)))
+}
