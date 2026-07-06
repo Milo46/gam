@@ -63,9 +63,7 @@ async fn main() -> Result<()> {
         Arc::new(ManifestService::new(manifest_repository, tag_repository))
     };
 
-    let auth_config = AuthConfig {
-        password_hash: config.password_hash,
-    };
+    let auth_config = AuthConfig::new(config.password_hash);
 
     let app = api::server::router(AppState::new(
         blob_service,

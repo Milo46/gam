@@ -1,3 +1,8 @@
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
 use axum::{
     extract::{Request, State},
     http::{header, StatusCode},
@@ -6,10 +11,50 @@ use axum::{
 };
 
 use base64::{engine::general_purpose, Engine as _};
+use tokio::sync::RwLock;
+
+struct AuthCacheEntry {
+    header_value: String,
+    inserted_at: Instant,
+}
+
+struct AuthCache {
+    entry: Option<AuthCacheEntry>,
+    ttl: Duration,
+}
+
+impl AuthCache {
+    fn new(ttl: Duration) -> Self {
+        Self { entry: None, ttl }
+    }
+
+    fn get(&self, header_value: &str) -> bool {
+        self.entry
+            .as_ref()
+            .is_some_and(|e| e.header_value == header_value && e.inserted_at.elapsed() < self.ttl)
+    }
+
+    fn set(&mut self, header_value: String) {
+        self.entry = Some(AuthCacheEntry {
+            header_value,
+            inserted_at: Instant::now(),
+        })
+    }
+}
 
 #[derive(Clone)]
 pub struct AuthConfig {
     pub password_hash: String,
+    cache: Arc<RwLock<AuthCache>>,
+}
+
+impl AuthConfig {
+    pub fn new(password_hash: String) -> Self {
+        Self {
+            password_hash,
+            cache: Arc::new(RwLock::new(AuthCache::new(Duration::from_secs(300)))),
+        }
+    }
 }
 
 pub async fn basic_auth_middleware(
@@ -17,24 +62,32 @@ pub async fn basic_auth_middleware(
     request: Request,
     next: Next,
 ) -> Response {
-    let authorized = {
-        let maybe_pass = request
-            .headers()
-            .get(header::AUTHORIZATION)
-            .and_then(|h| h.to_str().ok())
-            .and_then(|h| extract_password(h));
+    let maybe_header = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+        .map(|s| s.to_string());
 
-        if let Some(pass) = maybe_pass {
-            let hash = config.password_hash.clone();
-            tokio::task::spawn_blocking(move || bcrypt::verify(&pass, &hash).unwrap_or(false))
-                .await
-                .unwrap_or(false)
-        } else {
-            false
-        }
+    let Some(auth_header) = maybe_header else {
+        return unauthorized_response();
     };
 
-    if authorized {
+    if config.cache.read().await.get(&auth_header) {
+        return next.run(request).await;
+    }
+
+    let Some(pass) = extract_password(&auth_header) else {
+        return unauthorized_response();
+    };
+
+    let hash = config.password_hash.clone();
+    let verified =
+        tokio::task::spawn_blocking(move || bcrypt::verify(&pass, &hash).unwrap_or(false))
+            .await
+            .unwrap_or(false);
+
+    if verified {
+        config.cache.write().await.set(auth_header);
         next.run(request).await
     } else {
         unauthorized_response()
