@@ -1,122 +1,127 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import "./App.css";
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+interface Catalog {
+    repositories: string[];
 }
 
-export default App
+interface ImageSummary {
+    tag: string;
+    total_size: number;
+    layer_count: number;
+}
+
+function formatBytes(bytes: number): string {
+    if (bytes === 0) return "0 B";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(1024));
+    return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+}
+
+function fetchCatalog(): Promise<Catalog> {
+    return fetch("/v2/_catalog").then((res) => {
+        if (!res.ok) throw new Error(`Registry returned ${res.status}`);
+        return res.json() as Promise<Catalog>;
+    });
+}
+
+function fetchSummary(name: string): Promise<ImageSummary> {
+    return fetch(`/v2/${name}/manifests/latest/summary`).then((res) => {
+        if (!res.ok) throw new Error(`Registry returned ${res.status}`);
+        return res.json() as Promise<ImageSummary>;
+    });
+}
+
+
+function useCatalog() {
+    return useQuery({
+        queryKey: ["catalog"],
+        queryFn: fetchCatalog,
+    });
+}
+
+function useSummary(name: string) {
+    return useQuery({
+        queryKey: ["summary", name],
+        queryFn: () => fetchSummary(name),
+    });
+}
+
+function RepoRow({ name }: { name: string }) {
+    const { data, isLoading } = useSummary(name);
+
+    return (
+        <li key={name}>
+            <span>{name}</span>
+            {isLoading ? (
+                <span className="skeleton" />
+            ) : data ? (
+                <span> · {formatBytes(data.total_size)} · {data.layer_count} layers</span>
+            ) : (
+                <span>unknown</span>
+            )}
+        </li>
+    );
+}
+
+function Spinner() {
+    return <div className="spinner" />;
+}
+
+function ErrorMessage({ error, onRetry }: { error: Error; onRetry?: () => void }) {
+    return (
+        <div className="error-message">
+            <p>Couldn't load repositories.</p>
+            <div className="error-detail">{error.message}</div>
+            {onRetry && <button onClick={onRetry}>Try again</button>}
+        </div>
+    );
+}
+
+function EmptyState({ registryUrl }: { registryUrl: string }) {
+    return (
+        <div className="empty-state">
+            <p>No images pushed yet.</p>
+            <p>Push your first image to get started:</p>
+            <pre>
+                <code>docker push {registryUrl}/my-image:latest</code>
+            </pre>
+        </div>
+    );
+}
+
+function RepoList() {
+    const { data, isLoading, error } = useCatalog();
+
+    if (isLoading) return <Spinner />;
+    if (error) return <ErrorMessage error={error as Error} />;
+
+    const repos = data!.repositories;
+
+    if (repos.length === 0) {
+        return <EmptyState registryUrl={window.location.host} />;
+    }
+
+    return (
+        <ul>
+            {repos.map((name) => (
+                <RepoRow key={name} name={name} />
+            ))}
+        </ul>
+    );
+}
+
+const queryClient = new QueryClient();
+
+function App() {
+    return (
+        <>
+            <h1>GAM - Local Container Registry</h1>
+            <QueryClientProvider client={queryClient}>
+                <RepoList />
+            </QueryClientProvider>
+        </>
+    );
+}
+
+export default App;
