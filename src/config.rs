@@ -17,10 +17,24 @@ impl Config {
                 .unwrap_or_else(|_| "5000".to_string())
                 .parse()
                 .expect("PORT must be a number"),
-            database_url: env::var("DATABASE_URL")
-                .expect("DATABASE_URL must be specified by an environment variable"),
+            database_url: Self::database_url_from_env(),
             password_hash: env::var("SECRET_AUTH_PASSWORD_HASH")
                 .expect("SECRET_AUTH_PASSWORD_HASH not set"),
         })
+    }
+
+    fn database_url_from_env() -> String {
+        if let Ok(url) = env::var("DATABASE_URL") {
+            return url;
+        }
+
+        let user = env::var("DATABASE_USER").expect("DATABASE_USER or DATABASE_URL must be set");
+        let password =
+            env::var("DATABASE_PASSWORD").expect("DATABASE_PASSWORD or DATABASE_URL must be set");
+        let host = env::var("DATABASE_HOST").expect("DATABASE_HOST or DATABASE_URL must be set");
+        let port = env::var("DATABASE_PORT").expect("DATABASE_PORT or DATABASE_URL must be set");
+        let name = env::var("DATABASE_NAME").expect("DATABASE_NAME or DATABASE_URL must be set");
+
+        format!("postgres://{user}:{password}@{host}:{port}/{name}")
     }
 }

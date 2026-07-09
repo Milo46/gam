@@ -98,9 +98,9 @@ Write production-quality K8s manifests. After this milestone, the registry is de
 
 ### Tasks
 
-- [ ] `k8s/pvc.yaml` — `PersistentVolumeClaim`, 5Gi, `ReadWriteOnce`
-- [ ] `k8s/configmap.yaml` — `STORAGE_PATH`, `PORT`, `LOG_LEVEL`
-- [ ] `k8s/secret.yaml.template` — placeholder for `DATABASE_URL` and `AUTH_PASSWORD_HASH` (committed without real values)
+- [x] `k8s/pvc.yaml` — `PersistentVolumeClaim`, 5Gi, `ReadWriteOnce`
+- [x] `k8s/configmap.yaml` — `STORAGE_PATH`, `PORT`, `LOG_LEVEL`
+- [x] `k8s/secret.yaml.template` — placeholder for `DATABASE_URL` and `AUTH_PASSWORD_HASH` (committed without real values)
 - [ ] `k8s/statefulset.yaml` — single replica, mounts PVC at `/data`, reads ConfigMap + Secret as env vars, liveness probe on `/healthz`, readiness probe on `/readyz`
 - [ ] `k8s/service-clusterip.yaml` — port 5000, for in-cluster kubelet pulls
 - [ ] `k8s/service-nodeport.yaml` — for external `docker push/pull` during development
