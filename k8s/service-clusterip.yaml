@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gam
+  namespace: gam
+  labels:
+    app: gam
+spec:
+  type: ClusterIP
+  selector:
+    app: gam
+  ports:
+    - name: http
+      port: 5000
+      targetPort: http

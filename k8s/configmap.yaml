@@ -3,10 +3,12 @@ kind: ConfigMap
 metadata:
   name: gam-config
   namespace: gam
+  labels:
+    app: gam
 data:
-  STORAGE_PATH: "/data/blobs"
-  PORT: 5000
+  STORAGE_PATH: "/data"
+  PORT: "5000"
   LOG_LEVEL: "info"
   DATABASE_HOST: "gam-postgres"
-  DATABASE_PORT: 5432
+  DATABASE_PORT: "5432"
   DATABASE_NAME: "gam"

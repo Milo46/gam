@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gam-postgres
+  namespace: gam
+  labels:
+    app: gam-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: gam-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

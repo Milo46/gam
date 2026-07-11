@@ -3,10 +3,12 @@ kind: PersistentVolumeClaim
 metadata:
   name: gam-blob-pvc
   namespace: gam
+  labels:
+    app: gam
 spec:
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
       storage: 5Gi
-  storageClassName: longhorn
+  storageClassName: standard
