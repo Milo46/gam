@@ -66,9 +66,27 @@ docker compose up
 
 ## Quickstart (Kubernetes)
 
+### Configuration
+Before deploying to your cluster, you need to create a file `k8s/secret.yaml` based on the `secret.yaml.template` file and fill in your secrets (database and registry api key).
+```yaml
+DATABASE_USER: "<db_user>"
+DATABASE_PASSWORD: "<db_password>"
+DATABASE_NAME: "gam"
+SECRET_AUTH_PASSWORD_HASH: "<bcrypt_hash>"
+```
+
+### Deployment
 ```bash
 kubectl apply -f k8s/
-kubectl port-forward svc/gam 5000:5000
+```
+
+### Reaching the registry (Option #1)
+```bash
+# Run this in a separate terminal.
+kubectl -n gam port-forward svc/gam 5000:5000
+
+# Remember to login if it's your first run.
+docker login localhost:5000
 
 docker push localhost:5000/myimage:latest
 ```

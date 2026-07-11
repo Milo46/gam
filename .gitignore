@@ -1,4 +1,10 @@
+# Built binaries
 /target
-.env
-data
 frontend/node_modules
+
+# Secrets
+.env
+k8s/secret.yaml
+
+# Runtime data
+data

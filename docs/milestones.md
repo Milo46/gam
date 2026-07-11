@@ -101,10 +101,10 @@ Write production-quality K8s manifests. After this milestone, the registry is de
 - [x] `k8s/pvc.yaml` — `PersistentVolumeClaim`, 5Gi, `ReadWriteOnce`
 - [x] `k8s/configmap.yaml` — `STORAGE_PATH`, `PORT`, `LOG_LEVEL`
 - [x] `k8s/secret.yaml.template` — placeholder for `DATABASE_URL` and `AUTH_PASSWORD_HASH` (committed without real values)
-- [ ] `k8s/statefulset.yaml` — single replica, mounts PVC at `/data`, reads ConfigMap + Secret as env vars, liveness probe on `/healthz`, readiness probe on `/readyz`
-- [ ] `k8s/service-clusterip.yaml` — port 5000, for in-cluster kubelet pulls
-- [ ] `k8s/service-nodeport.yaml` — for external `docker push/pull` during development
-- [ ] Deploy to minikube or k3s: `kubectl apply -f k8s/`
+- [x] `k8s/statefulset.yaml` — single replica, mounts PVC at `/data`, reads ConfigMap + Secret as env vars, liveness probe on `/healthz`, readiness probe on `/readyz`
+- [x] `k8s/service-clusterip.yaml` — port 5000, for in-cluster kubelet pulls
+- [x] `k8s/service-nodeport.yaml` — for external `docker push/pull` during development
+- [x] Deploy to minikube or k3s: `kubectl apply -f k8s/`
 - [ ] Pod restart test (see checkpoint below)
 - [ ] `docs/deployment.md` — full walkthrough: prerequisites, apply, configure docker daemon, push first image
 
