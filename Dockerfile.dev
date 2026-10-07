@@ -8,7 +8,7 @@ WORKDIR /app
 
 COPY Cargo.toml Cargo.lock ./
 RUN mkdir src && echo "fn main() {}" > src/main.rs
-RUN cargo build
+RUN cargo build && rm -rf target/debug/gam target/debug/deps/gam-* target/debug/.fingerprint/gam-*
 
 EXPOSE 5000
 

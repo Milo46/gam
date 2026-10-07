@@ -17,7 +17,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-  
+
   backend:
     build:
       context: .
@@ -27,7 +27,10 @@ services:
         condition: service_healthy
     env_file: .env
     volumes:
-      - .:/app
+      - .:/app:z
+      - cargo_cache:/usr/local/cargo/registry
+      - cargo_target:/app/target
+      - registry_data:/data
     environment:
       RUST_LOG: debug
       RUST_BACKTRACE: full
@@ -36,7 +39,7 @@ services:
       PORT: ${PORT:-5000}
     ports:
       - "${PORT:-5000}:5000"
-  
+
   frontend:
     build:
       context: ./frontend
@@ -44,7 +47,7 @@ services:
     depends_on:
       - backend
     volumes:
-      - ./frontend:/app
+      - ./frontend:/app:z
       - /app/node_modules
     environment:
       - VITE_BACKEND_URL=http://backend:5000
@@ -59,3 +62,4 @@ volumes:
   cargo_cache:
   cargo_target:
   postgres_data:
+  registry_data:
