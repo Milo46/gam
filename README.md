@@ -1,3 +1,6 @@
+> [!WARNING]
+> Under active rework toward MVP, not production-ready.
+
 # GAM
 
 Push and pull images with standard Docker tooling - no custom client, no third-party dependency,
