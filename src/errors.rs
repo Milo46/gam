@@ -6,19 +6,24 @@ use axum::{
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::digest::Digest;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("session not found: {0}")]
     SessionNotFound(Uuid),
 
     #[error("digest mismatch: expected {expected}, got {actual}")]
-    DigestMismatch { expected: String, actual: String },
+    DigestMismatch { expected: Digest, actual: Digest },
+
+    #[error("invalid digest: {0}")]
+    InvalidDigest(String),
 
     #[error("upload not found: {0}")]
     UploadNotFound(Uuid),
 
     #[error("blob not found: {0}")]
-    BlobNotFound(String),
+    BlobNotFound(Digest),
 
     #[error("manifest not found: {repository} {digest}")]
     ManifestNotFound { repository: String, digest: String },
@@ -51,6 +56,7 @@ impl Error {
             Error::ManifestNotFound { .. } => "MANIFEST_UNKNOWN",
             Error::BlobNotFound(_) => "BLOB_UNKNOWN",
             Error::DigestMismatch { .. } => "DIGEST_INVALID",
+            Error::InvalidDigest(_) => "DIGEST_INVALID",
             Error::InvalidManifest => "MANIFEST_INVALID",
             Error::Json(_) => "MANIFEST_INVALID",
             Error::TagNotFound { .. } => "NAME_UNKNOWN",
@@ -69,6 +75,7 @@ impl IntoResponse for Error {
             Error::InvalidManifest => StatusCode::BAD_REQUEST,
             Error::TagNotFound { .. } => StatusCode::NOT_FOUND,
             Error::DigestMismatch { .. } => StatusCode::BAD_REQUEST,
+            Error::InvalidDigest(_) => StatusCode::BAD_REQUEST,
             Error::InvalidHeader(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Error::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Error::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
