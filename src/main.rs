@@ -1,11 +1,7 @@
 use std::sync::Arc;
 
-use sqlx::PgPool;
-use tower::{make::Shared, util::MapRequestLayer, Layer};
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
-
-use crate::{
-    api::server::AppState,
+use gam::{
+    api::{self, server::AppState},
     auth::AuthConfig,
     config::Config,
     errors::Result,
@@ -15,15 +11,9 @@ use crate::{
         session_repository::PgSessionRepository, tag_repository::PgTagRepository,
     },
 };
-
-pub mod api;
-pub mod auth;
-pub mod config;
-pub mod digest;
-pub mod errors;
-pub mod models;
-pub mod services;
-pub mod storage;
+use sqlx::PgPool;
+use tower::{make::Shared, util::MapRequestLayer, Layer};
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 fn init_tracing() {
     tracing_subscriber::registry()
