@@ -23,6 +23,7 @@ services:
       - storage_data:/data
 
   backend:
+    image: gam:local
     build:
       context: .
       dockerfile: Dockerfile

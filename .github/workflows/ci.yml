@@ -28,8 +28,19 @@ jobs:
           echo "GAM_SECRET_AUTH_PASSWORD_HASH=$HASH" >> "$GITHUB_ENV"
           echo "GAM_POSTGRES_PASSWORD=ci" >> "$GITHUB_ENV"
 
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: gam:local
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Start stack
-        run: docker compose up -d --build
+        run: docker compose up -d
 
       - name: Wait for /readyz
         run: |
