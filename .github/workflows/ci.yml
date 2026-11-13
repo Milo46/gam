@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked
+      - run: cargo test --locked
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env
+        run: |
+          HASH=$(docker run --rm httpd:2.4-alpine htpasswd -nbB ci ci-password | cut -d: -f2)
+          cp .env.example .env
+          echo "GAM_SECRET_AUTH_PASSWORD_HASH='$HASH'" >> .env
+
+      - name: Start stack
+        run: docker compose up -d --build
+
+      - name: Wait for /readyz
+        run: |
+          for i in $(seq 45); do
+            curl -fsS http://localhost:5000/readyz && exit 0
+            sleep 2
+          done
+          echo "GAM never became ready"; exit 1
+
+      - name: Auth is enforced
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5000/v2/)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u ci:ci-password http://localhost:5000/v2/)" = 200
+
+      - name: Push and pull a real image
+        run: |
+          echo ci-password | docker login localhost:5000 -u ci --pasword-stdin
+          docker pull alpine:3.20
+          docker tag alpine:3.20 localhost:5000/ci/alpine:test
+          docker push localhost:5000/ci/alpine:test
+          docker rmi localhost:5000/ci/alpine:test
+          docker pull localhost:5000/ci/alpine:test
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
