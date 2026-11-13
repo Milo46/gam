@@ -30,16 +30,13 @@ impl BlobService {
     }
 
     pub async fn create_session(&self, repository: &str) -> Result<UploadSession> {
-        let session = self.session_repository.create_session(&repository).await?;
+        let session = self.session_repository.create_session(repository).await?;
         self.blob_storage.create_upload(session.uuid).await?;
         Ok(session)
     }
 
     pub async fn get_session(&self, uuid: Uuid, repository: &str) -> Result<UploadSession> {
-        Ok(self
-            .session_repository
-            .get_session(uuid, &repository)
-            .await?)
+        self.session_repository.get_session(uuid, repository).await
     }
 
     pub async fn delete_session(&self, uuid: Uuid) -> Result<()> {
@@ -61,14 +58,14 @@ impl BlobService {
     }
 
     pub async fn get_blob_size(&self, digest: &Digest) -> Result<u64> {
-        Ok(self.blob_storage.blob_size(&digest).await?)
+        self.blob_storage.blob_size(digest).await
     }
 
     pub async fn open_blob(&self, digest: &Digest) -> Result<BlobDownload> {
-        Ok(self.blob_storage.open_blob(&digest).await?)
+        self.blob_storage.open_blob(digest).await
     }
 
     pub async fn delete_blob(&self, digest: &Digest) -> Result<()> {
-        Ok(self.blob_storage.delete_blob(digest).await?)
+        self.blob_storage.delete_blob(digest).await
     }
 }
