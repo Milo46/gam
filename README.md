@@ -16,7 +16,8 @@ Built with Rust, backed by PostgreSQL, deployed as a Kubernetes StatefulSet.
 ---
 
 ## Why gam?
-*A gam is a meeting of whales at sea - or a fleet of ships gathering in harbour.*
+
+_A gam is a meeting of whales at sea - or a fleet of ships gathering in harbour._
 
 Most teams reach for Docker Hub or GHCR without thinking about it. That works
 until you hit rate limits, need air-gapped deployments, or want your job runner
@@ -27,13 +28,13 @@ workers to pull images from inside the cluster without touching the public inter
 
 ## Status
 
-| Milestone | Status |
-|-----------|--------|
-| M1 - blob store | planned |
-| M2 - Manifest push/pull | planned |
+| Milestone                             | Status  |
+| ------------------------------------- | ------- |
+| M1 - blob store                       | planned |
+| M2 - Manifest push/pull               | planned |
 | M3 - Docker image + multi-stage build | planned |
-| M4 - Kubernetes deployment | planned |
-| M5 - Auth + web UI | planned |
+| M4 - Kubernetes deployment            | planned |
+| M5 - Auth + web UI                    | planned |
 
 ---
 
@@ -67,6 +68,9 @@ docker compose up
 
 ---
 
+> [!INFO]
+> Kubernetes integration is still in progress, the example below will not work.
+
 ## Quickstart (Kubernetes)
 
 ```bash
@@ -82,14 +86,14 @@ See [docs/deployment.md](docs/deployment.md) for a full walkthrough.
 
 ## Documentation
 
-| Document | Contents |
-|----------|----------|
-| [docs/architecture.md](docs/architecture.md) | Component map, data model, design decisions |
-| [docs/requirements.md](docs/requirements.md) | Functional and non-functional requirements |
-| [docs/milestones.md](docs/milestones.md) | Delivery plan, per-milestone task lists and checkpoints |
-| [docs/deployment.md](docs/deployment.md) | Kubernetes setup, configuration reference |
-| [docs/auth.md](docs/auth.md) | Credential setup, imagePullSecrets |
-| [docs/oci-spec.md](docs/oci-spec.md) | Which spec endpoints are implemented and how |
+| Document                                     | Contents                                                |
+| -------------------------------------------- | ------------------------------------------------------- |
+| [docs/architecture.md](docs/architecture.md) | Component map, data model, design decisions             |
+| [docs/requirements.md](docs/requirements.md) | Functional and non-functional requirements              |
+| [docs/milestones.md](docs/milestones.md)     | Delivery plan, per-milestone task lists and checkpoints |
+| [docs/deployment.md](docs/deployment.md)     | Kubernetes setup, configuration reference               |
+| [docs/auth.md](docs/auth.md)                 | Credential setup, imagePullSecrets                      |
+| [docs/oci-spec.md](docs/oci-spec.md)         | Which spec endpoints are implemented and how            |
 
 ---
 
@@ -104,4 +108,11 @@ See [docs/deployment.md](docs/deployment.md) for a full walkthrough.
 
 ## License
 
-MIT
+Copyright (C) 2026 Miłosz Brzechczyn
+
+GAM is free software, licensed under the
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+You may use, modify, and redistribute it, including commercially. If you distribute
+a modified version, or run one as a network service that others interact with, you must
+make its full source code available under the same license.
