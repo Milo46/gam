@@ -45,7 +45,7 @@ jobs:
 
       - name: Push and pull a real image
         run: |
-          echo ci-password | docker login localhost:5000 -u ci --pasword-stdin
+          echo ci-password | docker login localhost:5000 -u ci --password-stdin
           docker pull alpine:3.20
           docker tag alpine:3.20 localhost:5000/ci/alpine:test
           docker push localhost:5000/ci/alpine:test
