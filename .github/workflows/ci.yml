@@ -21,11 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Create .env
+      - name: Configure environment
         run: |
-          HASH=$(docker run --rm httpd:2.4-alpine htpasswd -nbB ci ci-password | cut -d: -f2)
           cp .env.example .env
-          echo "GAM_SECRET_AUTH_PASSWORD_HASH='$HASH'" >> .env
+          HASH=$(docker run --rm httpd:2.4-alpine htpasswd -nbB ci ci-password | cut -d: -f2)
+          echo "GAM_SECRET_AUTH_PASSWORD_HASH=$HASH" >> "$GITHUB_ENV"
+          echo "GAM_POSTGRES_PASSWORD=ci" >> "$GITHUB_ENV"
 
       - name: Start stack
         run: docker compose up -d --build
