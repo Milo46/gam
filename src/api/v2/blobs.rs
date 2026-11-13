@@ -10,7 +10,7 @@ use serde::Deserialize;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
-use crate::{errors::Result, services::blob_service::BlobService};
+use crate::{digest::Digest, errors::Result, services::blob_service::BlobService};
 
 const DOCKER_CONTENT_DIGEST: &str = "Docker-Content-Digest";
 const DOCKER_UPLOAD_UUID: &str = "Docker-Upload-UUID";
@@ -75,12 +75,17 @@ pub async fn complete_upload(
         repo.append_chunk(uuid, body).await?;
     }
 
-    let digest = repo.complete_upload(uuid, &params.digest).await?;
+    let digest = repo
+        .complete_upload(uuid, &Digest::parse(&params.digest)?)
+        .await?;
     let location = format!("/v2/{}/blobs/{}", name, digest);
 
     let mut headers = HeaderMap::new();
     headers.insert(header::LOCATION, HeaderValue::from_str(&location)?);
-    headers.insert(DOCKER_CONTENT_DIGEST, HeaderValue::from_str(&digest)?);
+    headers.insert(
+        DOCKER_CONTENT_DIGEST,
+        HeaderValue::from_str(digest.as_str())?,
+    );
 
     Ok((StatusCode::CREATED, headers))
 }
@@ -98,7 +103,7 @@ pub async fn check_blob(
     State(repo): State<Arc<BlobService>>,
     Path((_name, digest)): Path<(String, String)>,
 ) -> Result<impl IntoResponse> {
-    let blob_size = repo.get_blob_size(&digest).await?;
+    let blob_size = repo.get_blob_size(&Digest::parse(&digest)?).await?;
 
     let mut headers = HeaderMap::new();
     headers.insert(DOCKER_CONTENT_DIGEST, HeaderValue::from_str(&digest)?);
@@ -111,7 +116,7 @@ pub async fn stream_file(
     State(repo): State<Arc<BlobService>>,
     Path((_name, digest)): Path<(String, String)>,
 ) -> Result<impl IntoResponse> {
-    let download = repo.open_blob(&digest).await?;
+    let download = repo.open_blob(&Digest::parse(&digest)?).await?;
     let stream = ReaderStream::new(download.reader);
     let body = Body::from_stream(stream);
 
@@ -132,6 +137,6 @@ pub async fn delete_blob(
     State(repo): State<Arc<BlobService>>,
     Path((_name, digest)): Path<(String, String)>,
 ) -> Result<impl IntoResponse> {
-    repo.delete_blob(&digest).await?;
+    repo.delete_blob(&Digest::parse(&digest)?).await?;
     Ok(StatusCode::ACCEPTED)
 }

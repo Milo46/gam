@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::{
-    digest::compute_digest,
+    digest::Digest,
     errors::{Error, Result},
     services::manifest_service::ManifestService,
 };
@@ -33,17 +33,17 @@ pub async fn upload_manifest(
         .ok_or(Error::InvalidManifest)?
         .to_string();
 
-    let digest = compute_digest(&body);
+    let digest = Digest::of_bytes(&body);
     let raw: serde_json::Value = serde_json::from_slice(&body)?;
     service
-        .create_manifest(&name, &reference, &content_type, &digest, raw)
+        .create_manifest(&name, &reference, &content_type, digest.as_str(), raw)
         .await?;
 
     let location = format!("/v2/{}/manifests/{}", name, digest);
 
     let mut headers = HeaderMap::new();
     headers.insert(header::LOCATION, HeaderValue::from_str(&location)?);
-    headers.insert(DOCKER_CONTENT_DIGEST, HeaderValue::from_str(&digest)?);
+    headers.insert(DOCKER_CONTENT_DIGEST, HeaderValue::from_str(digest.as_str())?);
 
     Ok((StatusCode::CREATED, headers))
 }

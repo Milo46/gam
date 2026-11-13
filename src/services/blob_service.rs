@@ -4,6 +4,7 @@ use axum::body::Bytes;
 use uuid::Uuid;
 
 use crate::{
+    digest::Digest,
     errors::Result,
     models::upload_session::UploadSession,
     storage::{
@@ -53,21 +54,21 @@ impl BlobService {
         Ok(offset)
     }
 
-    pub async fn complete_upload(&self, uuid: Uuid, digest: &str) -> Result<String> {
+    pub async fn complete_upload(&self, uuid: Uuid, digest: &Digest) -> Result<Digest> {
         let actual_digest = self.blob_storage.finalize_upload(uuid, digest).await?;
         self.session_repository.delete_session(uuid).await?;
         Ok(actual_digest)
     }
 
-    pub async fn get_blob_size(&self, digest: &str) -> Result<u64> {
+    pub async fn get_blob_size(&self, digest: &Digest) -> Result<u64> {
         Ok(self.blob_storage.blob_size(&digest).await?)
     }
 
-    pub async fn open_blob(&self, digest: &str) -> Result<BlobDownload> {
+    pub async fn open_blob(&self, digest: &Digest) -> Result<BlobDownload> {
         Ok(self.blob_storage.open_blob(&digest).await?)
     }
 
-    pub async fn delete_blob(&self, digest: &str) -> Result<()> {
+    pub async fn delete_blob(&self, digest: &Digest) -> Result<()> {
         Ok(self.blob_storage.delete_blob(digest).await?)
     }
 }

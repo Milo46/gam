@@ -68,7 +68,7 @@ mod tests {
             "sha256:../../etc/passwd",
             "sha256:../../../data/blobs",
             "sha256:",
-            &format!("sha256:{}", "A".repeat(64)), // uppercase
+            &format!("sha256:{}", "A".repeat(64)),
             &format!("sha256:{}", "a".repeat(63)),
             &format!("sha512:{}", "a".repeat(64)),
             "/etc/passwd",
