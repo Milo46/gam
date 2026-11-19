@@ -1,13 +1,19 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::State, http::StatusCode, middleware, response::IntoResponse, routing::get, Json,
-    Router,
+    body::Body,
+    extract::State,
+    http::{Response, StatusCode},
+    middleware,
+    response::IntoResponse,
+    routing::get,
+    Json, Router,
 };
 use serde::Serialize;
 use sqlx::PgPool;
-use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
-use tracing::Level;
+use std::time::Duration;
+use tower_http::trace::{DefaultMakeSpan, TraceLayer};
+use tracing::{Level, Span};
 
 use crate::{
     api,
@@ -123,7 +129,13 @@ pub fn router(app_state: AppState) -> Router {
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
-                .on_response(DefaultOnResponse::new().level(Level::INFO)),
+                .on_response(|res: &Response<Body>, latency: Duration, _span: &Span| {
+                    tracing::info!(
+                        status = res.status().as_u16(),
+                        latency_ms = latency.as_secs_f64() * 1000.0,
+                        "finished processing request"
+                    );
+                }),
         )
         .merge(docker_helpers)
 }
