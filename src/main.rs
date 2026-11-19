@@ -1,10 +1,11 @@
-use std::sync::Arc;
+use std::{process::ExitCode, sync::Arc};
+
+use anyhow::Context;
 
 use gam::{
     api::{self, server::AppState},
     auth::AuthConfig,
     config::Config,
-    errors::Result,
     services::{blob_service::BlobService, manifest_service::ManifestService},
     storage::{
         fs_blob_storage::FsBlobStorage, manifest_repository::PgManifestRepository,
@@ -26,20 +27,31 @@ fn init_tracing() {
 }
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() -> ExitCode {
+    dotenvy::dotenv().ok();
+
     init_tracing();
 
-    dotenvy::dotenv().ok();
-    let config = Config::from_env().expect("Failed to load config");
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            tracing::error!(error = format!("{e:#}"), "fatal error, shutting down");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run() -> anyhow::Result<()> {
+    let config = Config::from_env().context("failed to load config")?;
 
     let pool = PgPool::connect(&config.database_url)
         .await
-        .expect("Failed to connect to the database");
+        .context("failed to connect to the database")?;
 
     sqlx::migrate!("./migrations")
         .run(&pool)
         .await
-        .expect("Failed to run migrations on the database");
+        .context("failed to run database migrations")?;
 
     let blob_service = {
         let blob_storage = Arc::new(FsBlobStorage::new(config.storage_path).await?);
@@ -66,13 +78,11 @@ async fn main() -> Result<()> {
 
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", config.port))
         .await
-        .unwrap_or_else(|e| panic!("Failed to bind 0.0.0.0:{}: {e}", config.port));
+        .with_context(|| format!("failed to bind 0.0.0.0:{}", config.port))?;
 
-    println!("Listening on 0.0.0.0:{}", config.port);
+    tracing::info!(port = config.port, "listening on 0.0.0.0:{}", config.port);
 
-    axum::serve(listener, app)
-        .await
-        .expect("Failed to serve the application");
+    axum::serve(listener, app).await.context("server error")?;
 
     Ok(())
 }
