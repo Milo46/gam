@@ -6,6 +6,7 @@ use axum::{
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::IntoResponse,
 };
+use futures_util::{stream::BoxStream, StreamExt};
 use serde::Deserialize;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
@@ -14,6 +15,12 @@ use crate::{digest::Digest, errors::Result, services::blob_service::BlobService}
 
 const DOCKER_CONTENT_DIGEST: &str = "Docker-Content-Digest";
 const DOCKER_UPLOAD_UUID: &str = "Docker-Upload-UUID";
+
+fn body_stream(body: Body) -> BoxStream<'static, std::io::Result<Bytes>> {
+    body.into_data_stream()
+        .map(|chunk| chunk.map_err(std::io::Error::other))
+        .boxed()
+}
 
 #[derive(Debug, Deserialize)]
 pub struct CompleteUploadParams {
@@ -40,15 +47,11 @@ pub async fn start_upload(
 pub async fn patch_upload(
     State(repo): State<Arc<BlobService>>,
     Path((name, uuid)): Path<(String, Uuid)>,
-    body: Bytes,
+    body: Body,
 ) -> Result<impl IntoResponse> {
-    let session = repo.get_session(uuid, &name).await?;
+    repo.get_session(uuid, &name).await?;
 
-    let new_offset = if body.is_empty() {
-        session.offset_bytes
-    } else {
-        repo.append_chunk(uuid, body).await?
-    };
+    let new_offset = repo.append_stream(uuid, body_stream(body)).await?;
 
     let range_end = if new_offset == 0 { 0 } else { new_offset - 1 };
     let range = format!("0-{}", range_end);
@@ -67,13 +70,11 @@ pub async fn complete_upload(
     State(repo): State<Arc<BlobService>>,
     Path((name, uuid)): Path<(String, Uuid)>,
     Query(params): Query<CompleteUploadParams>,
-    body: Bytes,
+    body: Body,
 ) -> Result<impl IntoResponse> {
     let _session = repo.get_session(uuid, &name).await?;
 
-    if !body.is_empty() {
-        repo.append_chunk(uuid, body).await?;
-    }
+    repo.append_stream(uuid, body_stream(body)).await?;
 
     let digest = repo
         .complete_upload(uuid, &Digest::parse(&params.digest)?)

@@ -37,7 +37,7 @@ pub fn router(app_state: AppState) -> Router {
         .route("/{name}/blobs/{*digest}", get(stream_file))
         .route("/{name}/blobs/{*digest}", delete(delete_blob))
         .with_state(app_state.blob_service)
-        .layer(DefaultBodyLimit::max(1024 * 1024 * 1024));
+        .layer(DefaultBodyLimit::disable());
 
     let manifests = Router::new()
         .route("/{name}/manifests/{reference}", put(upload_manifest))

@@ -2,6 +2,7 @@ use std::{io::ErrorKind, path::PathBuf};
 
 use async_trait::async_trait;
 use axum::body::Bytes;
+use futures_util::{stream::BoxStream, StreamExt};
 use sha2::{Digest as _, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use uuid::Uuid;
@@ -42,24 +43,34 @@ impl BlobStorage for FsBlobStorage {
         Ok(())
     }
 
-    async fn append_chunk(&self, uuid: Uuid, chunk: Bytes) -> Result<i64> {
+    async fn append_stream(
+        &self,
+        uuid: Uuid,
+        mut stream: BoxStream<'static, std::io::Result<Bytes>>,
+    ) -> Result<i64> {
         let mut file = tokio::fs::OpenOptions::new()
             .append(true)
             .open(self.upload_path(uuid))
             .await?;
-        file.write_all(&chunk).await?;
-        let offset = file.metadata().await?.len() as i64;
-        Ok(offset)
+        while let Some(chunk) = stream.next().await {
+            file.write_all(&chunk?).await?;
+        }
+        file.flush().await?;
+        Ok(file.metadata().await?.len() as i64)
     }
 
     async fn finalize_upload(&self, uuid: Uuid, expected: &Digest) -> Result<Digest> {
         let upload_path = self.upload_path(uuid);
         let mut file = tokio::fs::File::open(&upload_path).await?;
         let mut hasher = Sha256::new();
-        let mut buf = Vec::new();
-
-        file.read_to_end(&mut buf).await?;
-        hasher.update(&buf);
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let n = file.read(&mut buf).await?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
 
         let actual = Digest::from_hasher(hasher);
         if &actual != expected {

@@ -1,6 +1,7 @@
 use crate::digest::Digest;
 use async_trait::async_trait;
 use axum::body::Bytes;
+use futures_util::stream::BoxStream;
 use tokio::io::AsyncRead;
 use uuid::Uuid;
 
@@ -14,7 +15,12 @@ pub struct BlobDownload {
 #[async_trait]
 pub trait BlobStorage: Send + Sync {
     async fn create_upload(&self, uuid: Uuid) -> Result<()>;
-    async fn append_chunk(&self, uuid: Uuid, chunk: Bytes) -> Result<i64>;
+    /// Appends the stream to the upload file chunk by chunk and returns the new total size.
+    async fn append_stream(
+        &self,
+        uuid: Uuid,
+        stream: BoxStream<'static, std::io::Result<Bytes>>,
+    ) -> Result<i64>;
     async fn finalize_upload(&self, uuid: Uuid, digest: &Digest) -> Result<Digest>;
     async fn delete_upload(&self, uuid: Uuid) -> Result<()>;
     async fn blob_exists(&self, digest: &Digest) -> Result<bool>;

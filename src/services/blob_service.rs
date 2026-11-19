@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use axum::body::Bytes;
+use futures_util::stream::BoxStream;
 use uuid::Uuid;
 
 use crate::{
@@ -45,8 +46,12 @@ impl BlobService {
         Ok(())
     }
 
-    pub async fn append_chunk(&self, uuid: Uuid, chunk: Bytes) -> Result<i64> {
-        let offset = self.blob_storage.append_chunk(uuid, chunk).await?;
+    pub async fn append_stream(
+        &self,
+        uuid: Uuid,
+        stream: BoxStream<'static, std::io::Result<Bytes>>,
+    ) -> Result<i64> {
+        let offset = self.blob_storage.append_stream(uuid, stream).await?;
         self.session_repository.update_offset(uuid, offset).await?;
         Ok(offset)
     }
