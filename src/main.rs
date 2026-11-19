@@ -13,16 +13,16 @@ use gam::{
 };
 use sqlx::PgPool;
 use tower::{make::Shared, util::MapRequestLayer, Layer};
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 fn init_tracing() {
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info,tower_http=debug".into()),
-        )
-        .with(tracing_subscriber::fmt::layer().json())
-        .init();
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let registry = tracing_subscriber::registry().with(filter);
+
+    match std::env::var("LOG_FORMAT").as_deref() {
+        Ok("pretty") => registry.with(fmt::layer().pretty()).init(),
+        _ => registry.with(fmt::layer().json()).init(),
+    }
 }
 
 #[tokio::main]

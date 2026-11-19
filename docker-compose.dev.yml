@@ -28,7 +28,8 @@ services:
     volumes:
       - .:/app
     environment:
-      RUST_LOG: debug
+      RUST_LOG: ${GAM_LOG:-info,gam=debug,tower_http=debug}
+      LOG_FORMAT: pretty
       RUST_BACKTRACE: full
       DATABASE_URL: postgres://${GAM_POSTGRES_USER:-appuser}:${GAM_POSTGRES_PASSWORD:?required}@db:5432/${GAM_POSTGRES_DB:-appdb}
       STORAGE_PATH: ${GAM_STORAGE_PATH:-/data}

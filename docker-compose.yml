@@ -34,7 +34,7 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: postgres://${GAM_POSTGRES_USER:-appuser}:${GAM_POSTGRES_PASSWORD:?required}@db:5432/${GAM_POSTGRES_DB:-appdb}
-      RUST_LOG: info
+      RUST_LOG: ${GAM_LOG:-info}
       STORAGE_PATH: ${GAM_STORAGE_PATH:-/data}
       PORT: 5000
       SECRET_AUTH_PASSWORD_HASH: ${GAM_SECRET_AUTH_PASSWORD_HASH:?required}
