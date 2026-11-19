@@ -119,11 +119,11 @@ pub fn router(app_state: AppState) -> Router {
         ));
 
     Router::new()
-        .merge(docker_helpers)
         .merge(protected_routes)
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         )
+        .merge(docker_helpers)
 }

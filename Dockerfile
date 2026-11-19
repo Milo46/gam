@@ -22,8 +22,10 @@ RUN mkdir -p /data && chown 65532:65532 /data
 FROM gcr.io/distroless/static-debian12 AS runtime
 
 COPY --from=builder /app/target/x86_64-unknown-linux-musl/release/gam /gam
+COPY --from=builder /app/target/x86_64-unknown-linux-musl/release/healthcheck /healthcheck
 COPY --from=builder /data /data
 
 EXPOSE 5000
 USER nonroot
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/healthcheck"]
 CMD ["/gam"]

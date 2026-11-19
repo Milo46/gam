@@ -42,6 +42,12 @@ services:
       - storage_data:/data
     ports:
       - "${GAM_BIND:-127.0.0.1}:${GAM_PORT:-5000}:5000"
+    healthcheck:
+      test: ["CMD", "/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   postgres_data:

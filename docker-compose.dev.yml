@@ -37,6 +37,13 @@ services:
       SECRET_AUTH_PASSWORD_HASH: ${GAM_SECRET_AUTH_PASSWORD_HASH:?required}
     ports:
       - "${GAM_BIND:-127.0.0.1}:${GAM_PORT:-5000}:5000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/healthz"]
+      interval: 10s
+      timeout: 5s
+      # cargo-watch compiles on startup, so give it time before failures count
+      start_period: 5m
+      retries: 3
 
 volumes:
   cargo_cache:
