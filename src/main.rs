@@ -66,10 +66,7 @@ async fn main() -> Result<()> {
 
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", config.port))
         .await
-        .expect(&format!(
-            "Failed to create the server on the 127.0.0.1:{}",
-            config.port
-        ));
+        .unwrap_or_else(|e| panic!("Failed to bind 0.0.0.0:{}: {e}", config.port));
 
     println!("Listening on 0.0.0.0:{}", config.port);
 

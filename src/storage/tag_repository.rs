@@ -9,11 +9,9 @@ use crate::{
 
 #[derive(Debug, Clone, FromRow)]
 struct TagRow {
-    id: i64,
     repository: String,
     name: String,
     manifest_digest: String,
-    manifest_id: Option<i64>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }

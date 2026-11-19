@@ -1,5 +1,4 @@
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use sqlx::{prelude::FromRow, PgPool};
 use uuid::Uuid;
 
@@ -10,13 +9,9 @@ use crate::{
 
 #[derive(Debug, Clone, FromRow)]
 struct UploadSessionRow {
-    pk: i64,
     uuid: Uuid,
     repository: String,
     offset_bytes: i64,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
-    expires_at: DateTime<Utc>,
 }
 
 impl From<UploadSessionRow> for UploadSession {

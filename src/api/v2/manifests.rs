@@ -43,7 +43,10 @@ pub async fn upload_manifest(
 
     let mut headers = HeaderMap::new();
     headers.insert(header::LOCATION, HeaderValue::from_str(&location)?);
-    headers.insert(DOCKER_CONTENT_DIGEST, HeaderValue::from_str(digest.as_str())?);
+    headers.insert(
+        DOCKER_CONTENT_DIGEST,
+        HeaderValue::from_str(digest.as_str())?,
+    );
 
     Ok((StatusCode::CREATED, headers))
 }

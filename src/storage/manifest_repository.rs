@@ -17,14 +17,11 @@ struct ManifestRow {
     config_digest: String,
     config_size: i64,
     created_at: DateTime<Utc>,
-    total_size: Option<i64>,
     raw_manifest: serde_json::Value,
 }
 
 #[derive(Debug, Clone, FromRow)]
 struct ManifestBlobRow {
-    manifest_id: i64,
-    ord: i32,
     blob_digest: String,
     blob_size: i64,
     media_type: String,
