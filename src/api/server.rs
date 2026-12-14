@@ -3,7 +3,7 @@ use std::sync::Arc;
 use axum::{
     body::Body,
     extract::State,
-    http::{Response, StatusCode},
+    http::{Request, Response, StatusCode},
     middleware,
     response::IntoResponse,
     routing::get,
@@ -12,11 +12,15 @@ use axum::{
 use serde::Serialize;
 use sqlx::PgPool;
 use std::time::Duration;
-use tower_http::trace::{DefaultMakeSpan, TraceLayer};
-use tracing::{Level, Span};
+use tower::ServiceBuilder;
+use tower_http::{
+    classify::ServerErrorsFailureClass, request_id::MakeRequestUuid, trace::TraceLayer,
+    ServiceBuilderExt,
+};
+use tracing::Span;
 
 use crate::{
-    api,
+    api::{self, middleware::RewrittenFrom},
     auth::{basic_auth_middleware, AuthConfig},
     services::{blob_service::BlobService, manifest_service::ManifestService},
 };
@@ -124,18 +128,60 @@ pub fn router(app_state: AppState) -> Router {
             basic_auth_middleware,
         ));
 
-    Router::new()
-        .merge(protected_routes)
+    // Outermost first: assign the request ID, open the span, echo the ID back.
+    let observability = ServiceBuilder::new()
+        .set_x_request_id(MakeRequestUuid)
         .layer(
             TraceLayer::new_for_http()
-                .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
+                .make_span_with(make_request_span)
                 .on_response(|res: &Response<Body>, latency: Duration, _span: &Span| {
                     tracing::info!(
                         status = res.status().as_u16(),
                         latency_ms = latency.as_secs_f64() * 1000.0,
                         "finished processing request"
                     );
-                }),
+                })
+                .on_failure(
+                    |class: ServerErrorsFailureClass, latency: Duration, _span: &Span| {
+                        // 5xx statuses are already logged with their cause where the
+                        // error is turned into a response; only report failures that
+                        // never reach that point, such as a body stream breaking.
+                        if let ServerErrorsFailureClass::Error(error) = class {
+                            tracing::error!(
+                                error,
+                                latency_ms = latency.as_secs_f64() * 1000.0,
+                                "response failed"
+                            );
+                        }
+                    },
+                ),
         )
+        .propagate_x_request_id();
+
+    Router::new()
+        .merge(protected_routes)
+        .layer(observability)
         .merge(docker_helpers)
+}
+
+fn make_request_span(req: &Request<Body>) -> Span {
+    let request_id = req
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+
+    let span = tracing::info_span!(
+        "request",
+        method = %req.method(),
+        uri = %req.uri(),
+        request_id,
+        original_path = tracing::field::Empty,
+    );
+
+    if let Some(RewrittenFrom(path)) = req.extensions().get::<RewrittenFrom>() {
+        span.record("original_path", path.as_str());
+    }
+
+    span
 }

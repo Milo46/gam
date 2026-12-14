@@ -1,7 +1,9 @@
 use axum::http::{Request, Uri};
-use tracing::info;
 
 use crate::api::v2::{REPOSITORY_SUFFIXES, V2_PREFIX};
+
+#[derive(Clone, Debug)]
+pub struct RewrittenFrom(pub String);
 
 pub fn normalize_registry_request<B>(mut req: Request<B>) -> Request<B> {
     let path = req.uri().path().to_string();
@@ -15,6 +17,7 @@ pub fn normalize_registry_request<B>(mut req: Request<B>) -> Request<B> {
 
         if let Ok(new_uri) = Uri::builder().path_and_query(rewritten.as_str()).build() {
             *req.uri_mut() = new_uri;
+            req.extensions_mut().insert(RewrittenFrom(path));
         }
     }
 
@@ -34,9 +37,7 @@ fn rewrite_path(path: &str) -> Option<String> {
             }
 
             let encoded_name = name.replace('/', "%2F");
-            let rewritten = format!("/v2/{encoded_name}{tail}");
-            info!(original_path = %path, rewritten_path = %rewritten, "rewrote registry path");
-            return Some(rewritten);
+            return Some(format!("/v2/{encoded_name}{tail}"));
         }
     }
 

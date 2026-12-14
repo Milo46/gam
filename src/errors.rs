@@ -84,16 +84,12 @@ impl IntoResponse for Error {
 
         let oci_code = &self.oci_code();
 
-        let body_message = match &self {
-            Error::Database(e) => {
-                tracing::error!(error = %e, "database error");
-                "internal server error".to_string()
-            }
-            Error::Io(e) => {
-                tracing::error!(error = %e, "io error");
-                "internal server error".to_string()
-            }
-            _ => self.to_string(),
+        let body_message = if status.is_server_error() {
+            tracing::error!(error = %self, oci_code, "internal error");
+            "internal server error".to_string()
+        } else {
+            tracing::debug!(error = %self, oci_code, "client error");
+            self.to_string()
         };
 
         let body = Json(json!({

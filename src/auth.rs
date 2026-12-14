@@ -69,6 +69,7 @@ pub async fn basic_auth_middleware(
         .map(|s| s.to_string());
 
     let Some(auth_header) = maybe_header else {
+        tracing::debug!("auth: no credentials, sending challenge");
         return unauthorized_response();
     };
 
@@ -77,19 +78,29 @@ pub async fn basic_auth_middleware(
     }
 
     let Some(pass) = extract_password(&auth_header) else {
+        tracing::warn!("auth: malformed Authorization header");
         return unauthorized_response();
     };
 
     let hash = config.password_hash.clone();
-    let verified =
-        tokio::task::spawn_blocking(move || bcrypt::verify(&pass, &hash).unwrap_or(false))
-            .await
-            .unwrap_or(false);
+    let verified = match tokio::task::spawn_blocking(move || bcrypt::verify(&pass, &hash)).await {
+        Ok(Ok(verified)) => verified,
+        Ok(Err(e)) => {
+            // Points at a broken SECRET_AUTH_PASSWORD_HASH, not a bad password.
+            tracing::error!(error = %e, "auth: could not verify password against the configured hash");
+            false
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "auth: password verification task failed");
+            false
+        }
+    };
 
     if verified {
         config.cache.write().await.set(auth_header);
         next.run(request).await
     } else {
+        tracing::warn!("auth: invalid credentials");
         unauthorized_response()
     }
 }
