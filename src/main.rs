@@ -35,14 +35,16 @@ fn init_tracing() {
     };
     let registry = tracing_subscriber::registry().with(filter);
 
+    let json = || fmt::layer().json().with_span_list(false);
+
     match std::env::var("LOG_FORMAT").as_deref() {
         Ok("pretty") => registry.with(fmt::layer().pretty()).init(),
-        Ok("json") | Err(_) => registry.with(fmt::layer().json()).init(),
+        Ok("json") | Err(_) => registry.with(json()).init(),
         Ok(other) => {
             warnings.push(format!(
                 "unknown LOG_FORMAT={other:?}, expected \"json\" or \"pretty\"; using json"
             ));
-            registry.with(fmt::layer().json()).init()
+            registry.with(json()).init()
         }
     }
 

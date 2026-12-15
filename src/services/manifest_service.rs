@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
+use tracing::instrument;
 
 use crate::{
     errors::{Error, Result},
@@ -78,6 +79,7 @@ impl ManifestService {
         })
     }
 
+    #[instrument(level = "debug", skip_all, fields(%repository, %reference, %digest))]
     pub async fn create_manifest(
         &self,
         repository: &str,
@@ -99,29 +101,43 @@ impl ManifestService {
                 .await?;
         }
 
+        tracing::info!(
+            %repository,
+            %reference,
+            %digest,
+            layers = manifest.blobs.len(),
+            "manifest pushed"
+        );
         Ok(manifest)
     }
 
+    #[instrument(level = "debug", skip_all, fields(%repository, %reference))]
     pub async fn get_manifest(&self, repository: &str, reference: &str) -> Result<Manifest> {
         let digest = self.tag_repository.resolve(repository, reference).await?;
+        tracing::debug!(%digest, "resolved reference");
         let manifest = self.manifest_repository.get(repository, &digest).await?;
         Ok(manifest)
     }
 
+    #[instrument(level = "debug", skip_all, fields(%repository, %reference))]
     pub async fn delete_manifest(&self, repository: &str, reference: &str) -> Result<Manifest> {
         let digest = self.tag_repository.resolve(repository, reference).await?;
         let manifest = self.manifest_repository.delete(repository, &digest).await?;
+        tracing::info!(%repository, %reference, %digest, "manifest deleted");
         Ok(manifest)
     }
 
+    #[instrument(level = "debug", skip_all, fields(%repository))]
     pub async fn get_tags(&self, repository: &str) -> Result<Vec<Tag>> {
         self.tag_repository.get_all(repository).await
     }
 
+    #[instrument(level = "debug", skip_all, fields(?last, n))]
     pub async fn get_repositories(&self, last: Option<&str>, n: i64) -> Result<Vec<String>> {
         self.manifest_repository.list_repositories(last, n).await
     }
 
+    #[instrument(level = "debug", skip_all, fields(%repository, %reference))]
     pub async fn get_image_summary(
         &self,
         repository: &str,
