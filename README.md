@@ -30,9 +30,9 @@ workers to pull images from inside the cluster without touching the public inter
 
 | Milestone                             | Status  |
 | ------------------------------------- | ------- |
-| M1 - blob store                       | planned |
-| M2 - Manifest push/pull               | planned |
-| M3 - Docker image + multi-stage build | planned |
+| M1 - blob store                       | done    |
+| M2 - Manifest push/pull               | done    |
+| M3 - Docker image + multi-stage build | done    |
 | M4 - Kubernetes deployment            | planned |
 | M5 - Auth + web UI                    | planned |
 
