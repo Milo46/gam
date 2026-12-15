@@ -1,6 +1,9 @@
-use axum::http::{Request, Uri};
+use axum::http::{HeaderName, Request, Uri};
 
 use crate::api::v2::{REPOSITORY_SUFFIXES, V2_PREFIX};
+
+const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
+const MAX_REQUEST_ID_LEN: usize = 128;
 
 #[derive(Clone, Debug)]
 pub struct RewrittenFrom(pub String);
@@ -42,4 +45,19 @@ fn rewrite_path(path: &str) -> Option<String> {
     }
 
     None
+}
+
+pub fn sanitize_request_id<B>(mut req: Request<B>) -> Request<B> {
+    let valid = req.headers().get(&X_REQUEST_ID).map(|v| {
+        let b = v.as_bytes();
+        !b.is_empty()
+            && b.len() <= MAX_REQUEST_ID_LEN
+            && b.iter()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+    });
+
+    if valid == Some(false) {
+        req.headers_mut().remove(&X_REQUEST_ID);
+    }
+    req
 }

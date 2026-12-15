@@ -20,7 +20,10 @@ use tower_http::{
 use tracing::Span;
 
 use crate::{
-    api::{self, middleware::RewrittenFrom},
+    api::{
+        self,
+        middleware::{sanitize_request_id, RewrittenFrom},
+    },
     auth::{basic_auth_middleware, AuthConfig},
     services::{blob_service::BlobService, manifest_service::ManifestService},
 };
@@ -130,6 +133,7 @@ pub fn router(app_state: AppState) -> Router {
 
     // Outermost first: assign the request ID, open the span, echo the ID back.
     let observability = ServiceBuilder::new()
+        .map_request(sanitize_request_id)
         .set_x_request_id(MakeRequestUuid)
         .layer(
             TraceLayer::new_for_http()
